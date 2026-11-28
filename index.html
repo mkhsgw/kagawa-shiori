@@ -637,7 +637,7 @@ footer{color:var(--muted);font-family:var(--dot);font-size:12px;padding-block:8p
         <button class="round fill sz" type="button" data-size="大" aria-label="大を食べた（2玉）">大<small>+2</small></button>
       </div>
       <div class="row whoami"><span class="who-name"></span><button class="btn small ghost relog" type="button">名前を変える</button></div>
-      <p class="lead" style="grid-column:1/-1">食べたサイズを押す。小=1玉、中=1.5玉、大=2玉で数えます。10玉でどんぶりが満杯。</p>
+      <p class="lead" style="grid-column:1/-1">食べたサイズを押す。小=1玉、中=1.5玉、大=2玉で数えます。20玉でどんぶりが満杯。</p>
     </div>
 
     <h2>自分の記録</h2>
@@ -1653,7 +1653,7 @@ const UD_W={"小":1,"中":1.5,"大":2}, udW=x=>UD_W[x.size]||1, tama=v=>String(M
 function renderUdon(){
   const me=getMe(), n=me?(S.udon[me]||0):0, c=$("#udCount"), b=$("#bowl");
   c.style.setProperty("--n",Math.floor(n)); c.classList.toggle("half",n%1!==0); c.setAttribute("aria-label",tama(n)+"玉");
-  b.style.setProperty("--fill",Math.min(100,n*10)); b.classList.toggle("hot",n>0);
+  b.style.setProperty("--fill",Math.min(100,n*5)); b.classList.toggle("hot",n>0);
   $("#udRank").textContent = !me?"名前を選ぶと数えられます":n===0?"まだ0玉":n<3?"うどん見習い":n<6?"はしご初段":n<10?"讃岐の旅人":"うどん県 名誉県民";
   const bd=$("#udBoard"); bd.textContent="";
   const rows=S.members.map(m=>({m,v:S.udon[m]||0})).sort((a,b)=>b.v-a.v);
