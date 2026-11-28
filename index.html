@@ -219,7 +219,9 @@ details.spot[open] summary::after{rotate:135deg}
 .ud-shop select{width:100%;min-width:0}
 .ud-near{grid-column:1/-1;justify-self:start}
 .ph-time{display:grid;gap:4px;min-width:0;font-family:var(--display);font-size:12.5px}
-.ph-time input{width:100%;min-width:0;box-sizing:border-box}
+/* iPhone の日時欄は、そのままだと中身の幅で広がってカードからはみ出すので、見た目を自前にして幅をそろえる */
+.ph-time input{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0;min-height:46px;box-sizing:border-box;font-family:var(--body);font-size:16px;font-weight:500;text-align:left}
+.ph-time input::-webkit-date-and-time-value{text-align:left;margin:0}
 .ud-here{font-size:12.5px;color:var(--muted);margin-top:2px}
 .ulog li{display:flex;align-items:center;gap:8px;min-width:0}
 .ulog time{flex:none;font-family:var(--dot);font-size:12.5px;font-variant-numeric:tabular-nums}
