@@ -1046,7 +1046,6 @@ function renderPlan(){
   const day=el("div",{className:"day"},num,el("div",{className:"day-title"},el("h3",{textContent:d.title||`${d.label}（${d.dow}）`}),el("div",{className:"wx",id:"wx-"+d.date})));
   parts.forEach(x=>day.append(x.fold?el("details",{className:"pastbox"},el("summary",{textContent:`おわった予定 ${x.ul.children.length}件`}),x.ul):x.ul));
   if(!shown) day.append(el("p",{className:"lead",textContent:"この日の予定はすべて終わりました。"}));
-  if(B.loose.length) root.append(el("div",{className:"loose"},el("h3",{textContent:"旅の前の写真"}),reel(B.loose,"旅の前の写真")));
   root.append(tabs,day);
   loadWeather();
 }
