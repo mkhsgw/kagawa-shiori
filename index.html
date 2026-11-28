@@ -1033,17 +1033,19 @@ function renderPlan(){
     const b=el("button",{type:"button",className:("daytab "+st).trim()},el("b",{textContent:d.label}),el("small",{textContent:d.dow+(st==="today"?"・きょう":st==="done"?"・済":"")}));
     b.setAttribute("aria-pressed",String(d.date===selDay)); b.addEventListener("click",()=>{ selDay=d.date; renderPlan(); }); tabs.append(b); });
   const d=DAYS.find(x=>x.date===selDay); let base=0; for(const x of DAYS){ if(x===d) break; base+=x.events.length; }
-  const ul=el("ul",{className:"tl"}), pastUl=el("ul",{className:"tl pasts"}), B=photoBuckets();
+  const B=photoBuckets(), parts=[]; let cur=null, shown=0;
+  // 時刻の順のまま並べる。きょうの済んだ予定（写真なし）だけ、続いている分をその場で1行にたたむ。ほかの日はたたまない。
   d.events.forEach((e,k)=>{ const i=base+k;
     const state=!started?"":(over||i<ci)?"past":i===ci?"current":i===ci+1?"next":"";
     const li=evLi(d,e,i,state,now), ph=B.by[i];
     if(ph){ li.classList.add("has-ph"); li.append(reel(ph,`${e.t} ${e.what}`)); }
-    (state==="past"&&!ph?pastUl:ul).append(li); });   // 写真のある予定は、済んでもたたまずに残す
+    const fold=d.date===today&&state==="past"&&!ph;
+    if(!cur||cur.fold!==fold){ cur={fold,ul:el("ul",{className:"tl"+(fold?" pasts":"")})}; parts.push(cur); }
+    cur.ul.append(li); if(!fold) shown++; });
   const num=el("div",{className:"day-num",textContent:d.label.split("/")[1]}); num.setAttribute("aria-hidden","true");
   const day=el("div",{className:"day"},num,el("div",{className:"day-title"},el("h3",{textContent:d.title||`${d.label}（${d.dow}）`}),el("div",{className:"wx",id:"wx-"+d.date})));
-  // 済んだ予定は1行にたたむ
-  if(pastUl.children.length) day.append(el("details",{className:"pastbox"},el("summary",{textContent:`おわった予定 ${pastUl.children.length}件`}),pastUl));
-  if(ul.children.length) day.append(ul); else day.append(el("p",{className:"lead",textContent:"この日の予定はすべて終わりました。"}));
+  parts.forEach(x=>day.append(x.fold?el("details",{className:"pastbox"},el("summary",{textContent:`おわった予定 ${x.ul.children.length}件`}),x.ul):x.ul));
+  if(!shown) day.append(el("p",{className:"lead",textContent:"この日の予定はすべて終わりました。"}));
   if(B.loose.length) root.append(el("div",{className:"loose"},el("h3",{textContent:"旅の前の写真"}),reel(B.loose,"旅の前の写真")));
   root.append(tabs,day);
   loadWeather();
