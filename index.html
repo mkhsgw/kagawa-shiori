@@ -224,6 +224,9 @@ details.spot[open] summary::after{rotate:135deg}
 .ulog li{display:flex;align-items:center;gap:8px;min-width:0}
 .ulog time{flex:none;font-family:var(--dot);font-size:12.5px;font-variant-numeric:tabular-nums}
 .ulog select{flex:1;min-width:0;width:auto}
+.ulog select.sz{flex:none;width:62px;padding-inline:8px}
+.round.sz{display:grid;place-items:center;gap:0;height:56px;font-size:20px}
+.round.sz small{font-family:var(--dot);font-size:11px;line-height:1}
 .board .who{flex:1;min-width:0}
 .board .brk{display:block;font-size:12px;font-weight:500;color:var(--muted);line-height:1.5}
 .bowl{position:relative;width:132px;height:112px;margin-top:6px}
@@ -237,6 +240,7 @@ details.spot[open] summary::after{rotate:135deg}
 @keyframes steam{0%{opacity:0;translate:0 14px;scale:1 .6}40%{opacity:.9}100%{opacity:0;translate:6px -14px;scale:1.6 1.3}}
 .count{font-family:var(--display);font-size:64px;line-height:1;color:var(--shu);font-variant-numeric:tabular-nums;transition:--n .7s;counter-reset:n var(--n)}
 .count::before{content:counter(n)}
+.count.half::before{content:counter(n) ".5"}
 .count small{font-size:20px;color:var(--ink);margin-left:4px}
 .rank{font-family:var(--display);font-size:15px}
 .pm{display:flex;gap:10px;align-items:center;grid-column:1/-1}
@@ -627,11 +631,13 @@ footer{color:var(--muted);font-family:var(--dot);font-size:12px;padding-block:8p
         <div class="rank" id="udRank"></div>
       </div>
       <div class="pm">
-        <button class="round" id="udMinus" type="button" aria-label="1玉減らす">−</button>
-        <button class="round fill" id="udPlus" type="button">1玉 食べた！</button>
+        <button class="round" id="udMinus" type="button" aria-label="最後の一杯を消す">−</button>
+        <button class="round fill sz" type="button" data-size="小" aria-label="小を食べた（1玉）">小<small>+1</small></button>
+        <button class="round fill sz" type="button" data-size="中" aria-label="中を食べた（1.5玉）">中<small>+1.5</small></button>
+        <button class="round fill sz" type="button" data-size="大" aria-label="大を食べた（2玉）">大<small>+2</small></button>
       </div>
       <div class="row whoami"><span class="who-name"></span><button class="btn small ghost relog" type="button">名前を変える</button></div>
-      <p class="lead" style="grid-column:1/-1">10玉でどんぶりが満杯。</p>
+      <p class="lead" style="grid-column:1/-1">食べたサイズを押す。小=1玉、中=1.5玉、大=2玉で数えます。10玉でどんぶりが満杯。</p>
     </div>
 
     <h2>自分の記録</h2>
@@ -655,7 +661,7 @@ footer{color:var(--muted);font-family:var(--dot);font-size:12px;padding-block:8p
 
     <h2>用語集</h2>
     <div class="card"><dl class="gloss">
-      <div><dt>小・中・大</dt><dd>多くの店で 小=1玉、中=2玉、大=3玉。はしごするなら小。</dd></div>
+      <div><dt>小・中・大</dt><dd>小=1玉、中=1.5玉、大=2玉が目安（店によって違う）。カウンターもこの数で数える。はしごするなら小。</dd></div>
       <div><dt>かけ</dt><dd>だしをかけた基本の一杯。</dd></div>
       <div><dt>ぶっかけ</dt><dd>濃いめのだしを少量かける。麺のコシが分かりやすい。</dd></div>
       <div><dt>釜あげ</dt><dd>ゆでたての麺を湯ごと器へ。つけだしで食べる。</dd></div>
@@ -1371,11 +1377,14 @@ const mut={
   delMember:n=>write({action:"delMember",name:n},()=>{ S.members=S.members.filter(m=>m!==n); }),
   addExp:e=>write({action:"addExp",...e},()=>{ S.exps.push(e); }),
   delExp:e=>write({action:"delExp",id:e.id},()=>{ S.exps=S.exps.filter(x=>x.id!==e.id); }),
-  // 連打するので止めない。増やすときは「どの店の一杯か」も一緒に残す。減らすときは id の一杯（なければ最後の一杯）を消す。
-  udon:(n,d,spot,id)=>write({action:"udon",name:n,delta:d,spot:spot||"",id:id||""},()=>{ S.udon[n]=Math.max(0,(S.udon[n]||0)+d);
-    if(d>0) S.ulog.push({id,name:n,spot:spot||"",t:Date.now()});
-    else{ let i=-1; S.ulog.forEach((x,k)=>{ if(x.name===n&&(!id||x.id===id)) i=k; }); if(i>=0) S.ulog.splice(i,1); } },true),
-  udonSpot:(n,id,spot)=>write({action:"udonSpot",name:n,id,spot},()=>{ const x=S.ulog.find(y=>y.id===id); if(x) x.spot=spot; },true),
+  // 連打するので止めない。増やすときは「どの店の、どのサイズの一杯か」も一緒に残す。減らすときは id の一杯（なければ最後の一杯）を消す。
+  udon:(n,d,spot,id,size)=>write({action:"udon",name:n,delta:d,spot:spot||"",id:id||"",size:size||""},()=>{ let w=1;
+    if(d>0){ w=UD_W[size]||1; S.ulog.push({id,name:n,spot:spot||"",size:size||"小",t:Date.now()}); }
+    else{ let i=-1; S.ulog.forEach((x,k)=>{ if(x.name===n&&(!id||x.id===id)) i=k; }); if(i>=0){ w=udW(S.ulog[i]); S.ulog.splice(i,1); } }
+    S.udon[n]=Math.max(0,(S.udon[n]||0)+(d>0?w:-w)); },true),
+  // 記録した一杯の、店やサイズを直す
+  udonEdit:(n,id,spot,size)=>write({action:"udonSpot",name:n,id,spot,size},()=>{ const x=S.ulog.find(y=>y.id===id); if(!x) return;
+    S.udon[n]=Math.max(0,(S.udon[n]||0)+(UD_W[size]||1)-udW(x)); x.spot=spot; x.size=size; },true),
 };
 /* ---------- ログイン: あいことば → ニックネーム ---------- */
 let polling=false;
@@ -1640,24 +1649,25 @@ $("#clearLoc").addEventListener("click",()=>{ const b=$("#clearLoc"), who=getMe(
   write({action:"clearLoc",name:who},()=>{ delete LOCS[who]; sigL=""; drawMembers(); }); });
 
 /* ---------- うどんカウンター（数字と麺の量は CSS の @property が動かす） ---------- */
+const UD_W={"小":1,"中":1.5,"大":2}, udW=x=>UD_W[x.size]||1, tama=v=>String(Math.round(v*2)/2);
 function renderUdon(){
   const me=getMe(), n=me?(S.udon[me]||0):0, c=$("#udCount"), b=$("#bowl");
-  c.style.setProperty("--n",n); c.setAttribute("aria-label",n+"玉");
+  c.style.setProperty("--n",Math.floor(n)); c.classList.toggle("half",n%1!==0); c.setAttribute("aria-label",tama(n)+"玉");
   b.style.setProperty("--fill",Math.min(100,n*10)); b.classList.toggle("hot",n>0);
   $("#udRank").textContent = !me?"名前を選ぶと数えられます":n===0?"まだ0玉":n<3?"うどん見習い":n<6?"はしご初段":n<10?"讃岐の旅人":"うどん県 名誉県民";
   const bd=$("#udBoard"); bd.textContent="";
   const rows=S.members.map(m=>({m,v:S.udon[m]||0})).sort((a,b)=>b.v-a.v);
   if(!rows.length) bd.append(el("li",{},el("span",{className:"lead",textContent:"メンバーを追加すると、全員の玉数がここに並びます。"})));
   rows.forEach((r,i)=>{ const who=el("span",{className:"who"},r.m), brk=udBreak(r.m); if(brk) who.append(el("small",{className:"brk",textContent:brk}));
-    bd.append(el("li",{className:r.m===me?"mine":""},el("span",{className:"pos",textContent:String(i+1)}),who,el("span",{className:"settle",textContent:r.v+"玉"}))); });
+    bd.append(el("li",{className:r.m===me?"mine":""},el("span",{className:"pos",textContent:String(i+1)}),who,el("span",{className:"settle",textContent:tama(r.v)+"玉"}))); });
   renderUdShop(); renderUdLog();
 }
 /* ---- どの店の一杯か ---- */
 const udShops=()=>SPOTS.filter(s=>s.kind==="shop");
 const udName=id=>{ const s=SPOTS.find(x=>x.id===id); return s?s.name:"店なし"; };
 // 「山越うどん 2・須崎食料品店 1」のような内訳
-function udBreak(n){ const c={}; S.ulog.filter(x=>x.name===n).forEach(x=>{ c[x.spot]=(c[x.spot]||0)+1; });
-  return Object.keys(c).sort((a,b)=>c[b]-c[a]).map(k=>udName(k)+" "+c[k]).join("・"); }
+function udBreak(n){ const c={}; S.ulog.filter(x=>x.name===n).forEach(x=>{ c[x.spot]=(c[x.spot]||0)+udW(x); });
+  return Object.keys(c).sort((a,b)=>c[b]-c[a]).map(k=>udName(k)+" "+tama(c[k])).join("・"); }
 // 選んでいる店。自分で選ぶまでは、500m以内のいちばん近い店に自動で合わせる。
 function udNearest(max){ let best=null,bd=max; udShops().forEach(s=>{ const d=distTo(s); if(d!=null&&d<=bd){ bd=d; best=s; } }); return best; }
 function udSel(){ const v=store.get("udSel",null)||{id:"",manual:false};
@@ -1675,7 +1685,7 @@ function renderUdShop(){
   // 自分で選んだ店から離れて、別の店のそばに来たら、切り替えを一言たずねる
   const near=udNearest(.3), nb=$("#udNear"); nb.hidden=!(v.manual&&near&&near.id!==v.id);
   if(!nb.hidden){ nb.textContent=near.name+" に変える"; nb.dataset.id=near.id; }
-  if(who&&(S.udon[who]||0)>0&&v.id){ const k=S.ulog.filter(x=>x.name===who&&x.spot===v.id).length;
+  if(who&&(S.udon[who]||0)>0&&v.id){ const k=tama(S.ulog.filter(x=>x.name===who&&x.spot===v.id).reduce((a,x)=>a+udW(x),0));
     $("#udRank").append(el("div",{className:"ud-here",textContent:udName(v.id)+"で "+k+"玉"})); }
 }
 $("#udShop").addEventListener("change",()=>{ store.set("udSel",{id:$("#udShop").value,manual:true}); $("#udShop").blur(); renderUdon(); });
@@ -1684,19 +1694,20 @@ const udTime=t=>{ const d=new Date(t), p=x=>String(x).padStart(2,"0"), same=new 
 function renderUdLog(){
   const ul=$("#udLog"), who=getMe(); if(ul.contains(document.activeElement)&&document.activeElement.tagName==="SELECT") return;
   ul.textContent="";
-  const mine=S.ulog.filter(x=>x.name===who).sort((a,b)=>b.t-a.t), rest=who?(S.udon[who]||0)-mine.length:0;
-  if(!mine.length&&rest<=0) ul.append(el("li",{},el("span",{className:"lead",textContent:"「1玉 食べた！」を押すと、時刻と店がここに残ります。"})));
+  const mine=S.ulog.filter(x=>x.name===who).sort((a,b)=>b.t-a.t), rest=who?(S.udon[who]||0)-mine.reduce((a,x)=>a+udW(x),0):0;
+  if(!mine.length&&rest<=0) ul.append(el("li",{},el("span",{className:"lead",textContent:"小・中・大を押すと、時刻と店とサイズがここに残ります。"})));
   mine.forEach(x=>{ const sel=el("select",{}); sel.setAttribute("aria-label",udTime(x.t)+" の一杯の店"); shopOptions(sel,x.spot,false);
     if(x.spot&&sel.value!==x.spot){ sel.append(el("option",{value:x.spot,textContent:udName(x.spot)})); sel.value=x.spot; }
-    sel.addEventListener("change",()=>{ sel.blur(); mut.udonSpot(who,x.id,sel.value); });
+    const sz=el("select",{className:"sz"}); sz.setAttribute("aria-label",udTime(x.t)+" の一杯のサイズ"); Object.keys(UD_W).forEach(k=>sz.append(el("option",{value:k,textContent:k}))); sz.value=UD_W[x.size]?x.size:"小";
+    const save=ev=>{ ev.target.blur(); mut.udonEdit(who,x.id,sel.value,sz.value); }; sel.addEventListener("change",save); sz.addEventListener("change",save);
     const rm=el("button",{className:"x",type:"button",textContent:"消す"}); rm.setAttribute("aria-label",udTime(x.t)+" の一杯を消す"); rm.addEventListener("click",()=>mut.udon(who,-1,"",x.id));
-    ul.append(el("li",{},el("time",{textContent:udTime(x.t)}),sel,rm)); });
-  if(rest>0) ul.append(el("li",{},el("span",{className:"lead",textContent:"このほかに、店の記録がない "+rest+"玉"})));
+    ul.append(el("li",{},el("time",{textContent:udTime(x.t)}),sel,sz,rm)); });
+  if(rest>0) ul.append(el("li",{},el("span",{className:"lead",textContent:"このほかに、店の記録がない "+tama(rest)+"玉"})));
 }
-function bump(d){ const me=getMe(); if(!me){ $("#udRank").textContent="先に自分の名前を選んでください"; return; }
+function bump(d,size){ const me=getMe(); if(!me){ $("#udRank").textContent="先に自分の名前を選んでください"; return; }
   if(d<0&&(S.udon[me]||0)<=0) return;
-  if(d>0) mut.udon(me,1,udSel().id,"u"+Math.random().toString(36).slice(2,9)); else mut.udon(me,-1); }
-$("#udPlus").addEventListener("click",()=>bump(1));
+  if(d>0) mut.udon(me,1,udSel().id,"u"+Math.random().toString(36).slice(2,9),size); else mut.udon(me,-1); }
+document.querySelectorAll(".round.sz").forEach(b=>b.addEventListener("click",()=>bump(1,b.dataset.size)));
 $("#udMinus").addEventListener("click",()=>bump(-1));
 
 /* ---------- 費用（レシート） ---------- */
