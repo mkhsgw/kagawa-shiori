@@ -217,6 +217,15 @@ details.spot[open] summary::after{rotate:135deg}
 
 /* ---- うどん: 断面どんぶり ---- */
 .udon{grid-template-columns:auto 1fr;align-items:center;gap:8px 18px}
+.ud-shop{grid-column:1/-1;display:grid;gap:4px;min-width:0;font-family:var(--display);font-size:12.5px}
+.ud-shop select{width:100%;min-width:0}
+.ud-near{grid-column:1/-1;justify-self:start}
+.ud-here{font-size:12.5px;color:var(--muted);margin-top:2px}
+.ulog li{display:flex;align-items:center;gap:8px;min-width:0}
+.ulog time{flex:none;font-family:var(--dot);font-size:12.5px;font-variant-numeric:tabular-nums}
+.ulog select{flex:1;min-width:0;width:auto}
+.board .who{flex:1;min-width:0}
+.board .brk{display:block;font-size:12px;font-weight:500;color:var(--muted);line-height:1.5}
 .bowl{position:relative;width:132px;height:112px;margin-top:6px}
 .bowl .cup{position:absolute;inset:34px 0 10px;border:3.5px solid var(--edge);border-top-width:6px;border-radius:6px 6px 66px 66px / 6px 6px 62px 62px;overflow:clip;background:color-mix(in oklch,var(--dashi) 22%,var(--card))}
 .bowl .cup::before{content:"";position:absolute;inset:auto 0 0;height:calc(var(--fill)*1%);transition:--fill .7s cubic-bezier(.3,1.4,.5,1);
@@ -607,6 +616,8 @@ footer{color:var(--muted);font-family:var(--dot);font-size:12px;padding-block:8p
   <section class="tab" id="tab-udon" hidden><div class="wrap">
     <h2>うどん玉カウンター</h2>
     <div class="card udon">
+      <label class="ud-shop"><span>いま食べている店</span><select id="udShop"></select></label>
+      <button class="btn small ghost ud-near" id="udNear" type="button" hidden></button>
       <div class="bowl" id="bowl" aria-hidden="true">
         <span class="steam"></span><span class="steam"></span><span class="steam"></span>
         <div class="cup"></div><div class="foot"></div>
@@ -622,6 +633,9 @@ footer{color:var(--muted);font-family:var(--dot);font-size:12px;padding-block:8p
       <div class="row whoami"><span class="who-name"></span><button class="btn small ghost relog" type="button">名前を変える</button></div>
       <p class="lead" style="grid-column:1/-1">10玉でどんぶりが満杯。</p>
     </div>
+
+    <h2>自分の記録</h2>
+    <div class="card"><ul class="plain ulog" id="udLog"></ul></div>
 
     <h2>みんなの玉数</h2>
     <div class="card"><ul class="plain board" id="udBoard"></ul><p class="sync"></p></div>
@@ -1248,7 +1262,7 @@ function startGps(center){
   watching=true; let first=true;
   navigator.geolocation.watchPosition(p=>{
     me={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};
-    drawMe(); renderSpots(); renderNow(); shareLoc();
+    drawMe(); renderSpots(); renderNow(); shareLoc(); renderUdon();
     msg.textContent=`現在地を表示中（誤差 約${Math.round(me.acc)}m）`; $("#gpsBtn").textContent="現在地へ移動";
     if(first&&center&&map){ map.setView([me.lat,me.lng],13); } first=false;
   },err=>{
@@ -1262,8 +1276,8 @@ $("#gpsBtn").addEventListener("click",()=>startGps(true));
 
 /* ---------- 共有データ ----------
    API_URL が入っていれば Googleドライブ（Apps Script）経由で全員共有、空ならこの端末だけに保存。 */
-let S={members:[],exps:[],udon:{}}, PHOTOS=[], syncState=API_URL?"connecting":"local", pending=0, chain=Promise.resolve(), sigA="", sigP="";
-const norm=d=>({members:(d&&d.members)||[],exps:(d&&d.exps)||[],udon:(d&&d.udon)||{}});
+let S={members:[],exps:[],udon:{},ulog:[]}, PHOTOS=[], syncState=API_URL?"connecting":"local", pending=0, chain=Promise.resolve(), sigA="", sigP="";
+const norm=d=>({members:(d&&d.members)||[],exps:(d&&d.exps)||[],udon:(d&&d.udon)||{},ulog:(d&&(d.udonLog||d.ulog))||[]});
 const getMe=()=>{ const m=store.get("me",""); return S.members.includes(m)?m:""; };
 function renderShared(){ renderWho(); renderSplit(); renderUdon(); renderSync(); renderAvatar(); }
 function renderSync(){
@@ -1346,7 +1360,7 @@ async function refresh(){
 function write(body,localFn,quiet){
   localFn();
   if(!API_URL){ store.set("shared",S); renderShared(); return Promise.resolve(true); }
-  const cached=store.get("cloud",null); if(cached) store.set("cloud",{...cached,members:S.members,exps:S.exps,udon:S.udon});  // 送信中に開き直しても消えないように
+  const cached=store.get("cloud",null); if(cached) store.set("cloud",{...cached,members:S.members,exps:S.exps,udon:S.udon,udonLog:S.ulog});  // 送信中に開き直しても消えないように
   renderShared(); pending++; syncState="saving"; renderSync(); if(!quiet) busy(1);
   const done=chain.then(()=>call(body)).then(j=>{ pending--; if(!pending){ applyState(j); syncState="cloud"; renderSync(); } return true; },
     ()=>{ pending--; syncState="error"; renderSync(); sigA=sigP=sigV=""; if(!pending) setTimeout(refresh,1500); return false; });   // 失敗したら手元の先行表示を捨てて読み直す
@@ -1357,7 +1371,11 @@ const mut={
   delMember:n=>write({action:"delMember",name:n},()=>{ S.members=S.members.filter(m=>m!==n); }),
   addExp:e=>write({action:"addExp",...e},()=>{ S.exps.push(e); }),
   delExp:e=>write({action:"delExp",id:e.id},()=>{ S.exps=S.exps.filter(x=>x.id!==e.id); }),
-  udon:(n,d)=>write({action:"udon",name:n,delta:d},()=>{ S.udon[n]=Math.max(0,(S.udon[n]||0)+d); },true),   // 連打するので止めない
+  // 連打するので止めない。増やすときは「どの店の一杯か」も一緒に残す。減らすときは id の一杯（なければ最後の一杯）を消す。
+  udon:(n,d,spot,id)=>write({action:"udon",name:n,delta:d,spot:spot||"",id:id||""},()=>{ S.udon[n]=Math.max(0,(S.udon[n]||0)+d);
+    if(d>0) S.ulog.push({id,name:n,spot:spot||"",t:Date.now()});
+    else{ let i=-1; S.ulog.forEach((x,k)=>{ if(x.name===n&&(!id||x.id===id)) i=k; }); if(i>=0) S.ulog.splice(i,1); } },true),
+  udonSpot:(n,id,spot)=>write({action:"udonSpot",name:n,id,spot},()=>{ const x=S.ulog.find(y=>y.id===id); if(x) x.spot=spot; },true),
 };
 /* ---------- ログイン: あいことば → ニックネーム ---------- */
 let polling=false;
@@ -1630,10 +1648,54 @@ function renderUdon(){
   const bd=$("#udBoard"); bd.textContent="";
   const rows=S.members.map(m=>({m,v:S.udon[m]||0})).sort((a,b)=>b.v-a.v);
   if(!rows.length) bd.append(el("li",{},el("span",{className:"lead",textContent:"メンバーを追加すると、全員の玉数がここに並びます。"})));
-  rows.forEach((r,i)=>bd.append(el("li",{className:r.m===me?"mine":""},el("span",{className:"pos",textContent:String(i+1)}),el("span",{textContent:r.m}),el("span",{className:"settle",textContent:r.v+"玉"}))));
+  rows.forEach((r,i)=>{ const who=el("span",{className:"who"},r.m), brk=udBreak(r.m); if(brk) who.append(el("small",{className:"brk",textContent:brk}));
+    bd.append(el("li",{className:r.m===me?"mine":""},el("span",{className:"pos",textContent:String(i+1)}),who,el("span",{className:"settle",textContent:r.v+"玉"}))); });
+  renderUdShop(); renderUdLog();
+}
+/* ---- どの店の一杯か ---- */
+const udShops=()=>SPOTS.filter(s=>s.kind==="shop");
+const udName=id=>{ const s=SPOTS.find(x=>x.id===id); return s?s.name:"店なし"; };
+// 「山越うどん 2・須崎食料品店 1」のような内訳
+function udBreak(n){ const c={}; S.ulog.filter(x=>x.name===n).forEach(x=>{ c[x.spot]=(c[x.spot]||0)+1; });
+  return Object.keys(c).sort((a,b)=>c[b]-c[a]).map(k=>udName(k)+" "+c[k]).join("・"); }
+// 選んでいる店。自分で選ぶまでは、500m以内のいちばん近い店に自動で合わせる。
+function udNearest(max){ let best=null,bd=max; udShops().forEach(s=>{ const d=distTo(s); if(d!=null&&d<=bd){ bd=d; best=s; } }); return best; }
+function udSel(){ const v=store.get("udSel",null)||{id:"",manual:false};
+  if(!v.manual){ const n=udNearest(.5); if(n&&n.id!==v.id){ v.id=n.id; store.set("udSel",v); } }
+  if(v.id&&!udShops().some(s=>s.id===v.id)) v.id="";
+  return v; }
+function shopOptions(sel,cur,withDist){
+  sel.textContent=""; sel.append(el("option",{value:"",textContent:"店を選ばない"}));
+  const list=udShops().map(s=>({s,d:withDist?distTo(s):null})); if(withDist&&me) list.sort((a,b)=>(a.d==null?1e9:a.d)-(b.d==null?1e9:b.d));
+  list.forEach(x=>sel.append(el("option",{value:x.s.id,textContent:x.s.name+(x.d!=null?(x.d<=.3?"（いまここ）":"（"+fmtKm(x.d)+"）"):"")})));
+  sel.value=cur||""; }
+function renderUdShop(){
+  const sel=$("#udShop"), v=udSel(), who=getMe();
+  if(document.activeElement!==sel) shopOptions(sel,v.id,true);
+  // 自分で選んだ店から離れて、別の店のそばに来たら、切り替えを一言たずねる
+  const near=udNearest(.3), nb=$("#udNear"); nb.hidden=!(v.manual&&near&&near.id!==v.id);
+  if(!nb.hidden){ nb.textContent=near.name+" に変える"; nb.dataset.id=near.id; }
+  if(who&&(S.udon[who]||0)>0&&v.id){ const k=S.ulog.filter(x=>x.name===who&&x.spot===v.id).length;
+    $("#udRank").append(el("div",{className:"ud-here",textContent:udName(v.id)+"で "+k+"玉"})); }
+}
+$("#udShop").addEventListener("change",()=>{ store.set("udSel",{id:$("#udShop").value,manual:true}); $("#udShop").blur(); renderUdon(); });
+$("#udNear").addEventListener("click",()=>{ store.set("udSel",{id:$("#udNear").dataset.id,manual:false}); renderUdon(); });
+const udTime=t=>{ const d=new Date(t), p=x=>String(x).padStart(2,"0"), same=new Date().toDateString()===d.toDateString(); return (same?"":d.getDate()+"日 ")+p(d.getHours())+":"+p(d.getMinutes()); };
+function renderUdLog(){
+  const ul=$("#udLog"), who=getMe(); if(ul.contains(document.activeElement)&&document.activeElement.tagName==="SELECT") return;
+  ul.textContent="";
+  const mine=S.ulog.filter(x=>x.name===who).sort((a,b)=>b.t-a.t), rest=who?(S.udon[who]||0)-mine.length:0;
+  if(!mine.length&&rest<=0) ul.append(el("li",{},el("span",{className:"lead",textContent:"「1玉 食べた！」を押すと、時刻と店がここに残ります。"})));
+  mine.forEach(x=>{ const sel=el("select",{}); sel.setAttribute("aria-label",udTime(x.t)+" の一杯の店"); shopOptions(sel,x.spot,false);
+    if(x.spot&&sel.value!==x.spot){ sel.append(el("option",{value:x.spot,textContent:udName(x.spot)})); sel.value=x.spot; }
+    sel.addEventListener("change",()=>{ sel.blur(); mut.udonSpot(who,x.id,sel.value); });
+    const rm=el("button",{className:"x",type:"button",textContent:"消す"}); rm.setAttribute("aria-label",udTime(x.t)+" の一杯を消す"); rm.addEventListener("click",()=>mut.udon(who,-1,"",x.id));
+    ul.append(el("li",{},el("time",{textContent:udTime(x.t)}),sel,rm)); });
+  if(rest>0) ul.append(el("li",{},el("span",{className:"lead",textContent:"このほかに、店の記録がない "+rest+"玉"})));
 }
 function bump(d){ const me=getMe(); if(!me){ $("#udRank").textContent="先に自分の名前を選んでください"; return; }
-  if(d<0&&(S.udon[me]||0)<=0) return; mut.udon(me,d); }
+  if(d<0&&(S.udon[me]||0)<=0) return;
+  if(d>0) mut.udon(me,1,udSel().id,"u"+Math.random().toString(36).slice(2,9)); else mut.udon(me,-1); }
 $("#udPlus").addEventListener("click",()=>bump(1));
 $("#udMinus").addEventListener("click",()=>bump(-1));
 
