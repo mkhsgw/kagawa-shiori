@@ -227,7 +227,17 @@ details.spot[open] summary::after{rotate:135deg}
 .ulog select.sz{flex:none;width:62px;padding-inline:8px}
 .round.sz{display:grid;place-items:center;gap:0;height:56px;font-size:20px}
 .round.sz small{font-family:var(--dot);font-size:11px;line-height:1}
-.board .who{flex:1;min-width:0}
+.board .who,.ud-list .who{flex:1;min-width:0}
+.udmore{background:none;border:0;padding:4px 2px;color:inherit;font-weight:inherit;font-size:inherit;text-decoration:underline;text-decoration-color:var(--shu);text-decoration-thickness:2px;text-underline-offset:4px}
+.udmore::after{content:" ›"}
+.ud-sum{display:flex;align-items:center;gap:18px}
+.ud-sum .bowl{flex:none;width:110px;margin:0}
+.ud-sum dl{flex:1;min-width:0;margin:0;display:grid;gap:4px}
+.ud-sum dl div{display:flex;justify-content:space-between;gap:10px;border-bottom:2px dotted var(--line)}
+.ud-sum dt{font-family:var(--display);font-size:13px}
+.ud-sum dd{margin:0;font-family:var(--dot);font-variant-numeric:tabular-nums}
+#udDlg h4{margin:6px 0 0;font-family:var(--display);font-size:14px}
+.ud-list li{display:flex;align-items:center;gap:8px;min-width:0;padding:4px 0;border-bottom:2px dotted var(--line)}
 .board .brk{display:block;font-size:12px;font-weight:500;color:var(--muted);line-height:1.5}
 .bowl{position:relative;width:132px;margin-top:6px}
 .bowl svg{display:block;width:100%;height:auto;overflow:visible}
@@ -769,6 +779,17 @@ footer{color:var(--muted);font-family:var(--dot);font-size:12px;padding-block:8p
     <footer>地図: 国土地理院　天気: Open-Meteo</footer>
   </div></section>
 </main>
+
+<dialog class="bs" id="udDlg" aria-labelledby="udDlgTitle">
+  <div class="sheet">
+    <div class="row"><h3 id="udDlgTitle" style="flex:1"></h3><button class="btn small ghost" id="udDlgClose" type="button">とじる</button></div>
+    <div class="ud-sum"><div class="bowl" id="udDlgArt" aria-hidden="true"></div><dl id="udDlgTotal"></dl></div>
+    <h4>店ごと</h4>
+    <ul class="plain ud-list" id="udDlgShops"></ul>
+    <h4 id="udDlgLogHead">食べた順（新しい順）</h4>
+    <ul class="plain ud-list ulog" id="udDlgLog"></ul>
+  </div>
+</dialog>
 
 <dialog class="bs" id="galDlg" aria-labelledby="galTitle">
   <div class="sheet">
@@ -1705,12 +1726,35 @@ function renderUdon(){
   const bd=$("#udBoard"); bd.textContent="";
   const rows=S.members.map(m=>({m,v:S.udon[m]||0})).sort((a,b)=>b.v-a.v);
   if(!rows.length) bd.append(el("li",{},el("span",{className:"lead",textContent:"メンバーを追加すると、全員の玉数がここに並びます。"})));
-  rows.forEach((r,i)=>{ const who=el("span",{className:"who"},r.m), t=udCnt(r.m,"天"), k=udCnt(r.m,"酒");
-    const brk=[udBreak(r.m),[t?"天ぷら "+t+"個":"",k?"アルコール "+k+"杯":""].filter(Boolean).join("・")].filter(Boolean);
-    brk.forEach(x=>who.append(el("small",{className:"brk",textContent:x})));
-    bd.append(el("li",{className:r.m===me?"mine":""},el("span",{className:"pos",textContent:String(i+1)}),who,el("span",{className:"settle",textContent:tama(r.v)+"玉"}))); });
+  rows.forEach((r,i)=>{ const more=el("button",{type:"button",className:"settle udmore",textContent:tama(r.v)+"玉"}); more.setAttribute("aria-label",r.m+" の内訳を見る（"+tama(r.v)+"玉）");
+    more.addEventListener("click",()=>openUdDetail(r.m));
+    bd.append(el("li",{className:r.m===me?"mine":""},el("span",{className:"pos",textContent:String(i+1)}),el("span",{className:"who",textContent:r.m}),more)); });
+  if($("#udDlg").open) openUdDetail($("#udDlg").dataset.who);
   renderUdShop(); renderUdLog();
 }
+/* ---- メンバーの内訳（玉数を押すと開く） ---- */
+function openUdDetail(n){
+  const d=$("#udDlg"), v=S.udon[n]||0, ten=udCnt(n,"天"), sake=udCnt(n,"酒"), mine=S.ulog.filter(x=>x.name===n).sort((a,b)=>b.t-a.t);
+  d.dataset.who=n; $("#udDlgTitle").textContent=n+" の内訳";
+  $("#udDlgArt").innerHTML=bowlArt(v,ten,sake);
+  const tot=$("#udDlgTotal"); tot.textContent="";
+  [["うどん",tama(v)+"玉"],["天ぷら",ten+"個"],["アルコール",sake+"杯"]].forEach(x=>tot.append(el("div",{},el("dt",{textContent:x[0]}),el("dd",{textContent:x[1]}))));
+  // 店ごと
+  const by={}; mine.forEach(x=>{ const o=by[x.spot]=by[x.spot]||{u:0,t:0,s:0}; if(x.size==="天") o.t++; else if(x.size==="酒") o.s++; else o.u+=udW(x); });
+  const sh=$("#udDlgShops"); sh.textContent="";
+  Object.keys(by).sort((a,b)=>by[b].u-by[a].u).forEach(k=>{ const o=by[k];
+    sh.append(el("li",{},el("span",{className:"who",textContent:udName(k)}),el("span",{className:"settle",textContent:[o.u?tama(o.u)+"玉":"",o.t?"天"+o.t:"",o.s?"酒"+o.s:""].filter(Boolean).join("・")}))); });
+  const rest=v-mine.reduce((a,x)=>a+udW(x),0);
+  if(rest>0) sh.append(el("li",{},el("span",{className:"who lead",textContent:"店の記録がない分"}),el("span",{className:"settle",textContent:tama(rest)+"玉"})));
+  if(!sh.children.length) sh.append(el("li",{},el("span",{className:"lead",textContent:"まだ記録がありません。"})));
+  // 時刻順
+  const lg=$("#udDlgLog"); lg.textContent=""; $("#udDlgLogHead").hidden=!mine.length;
+  mine.forEach(x=>lg.append(el("li",{},el("time",{textContent:udTime(x.t)}),el("span",{className:"who",textContent:udName(x.spot)}),el("span",{className:"settle",textContent:UD_X[x.size]||(UD_W[x.size]?x.size:"小")}))));
+  if(!d.open) d.showModal();
+}
+$("#udDlgClose").addEventListener("click",()=>$("#udDlg").close());
+$("#udDlg").addEventListener("click",ev=>{ if(ev.target===$("#udDlg")) $("#udDlg").close(); });
+
 /* ---- どの店の一杯か ---- */
 const udShops=()=>SPOTS.filter(s=>s.kind==="shop");
 const udName=id=>{ const s=SPOTS.find(x=>x.id===id); return s?s.name:"店なし"; };
