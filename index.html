@@ -1351,8 +1351,9 @@ function busy(d){
   b.classList.toggle("on",on);
   try{ const open=b.matches(":popover-open"); if(on&&!open) b.showPopover(); if(!on&&open) b.hidePopover(); }catch(e){ /* popover 非対応なら通常の重ね表示 */ }
 }
+let epoch=0, SVER=1;   // epoch: 書き込みのたびに進む。読み込みを始めたあとに書き込みがあったら、その返事は捨てる
 function applyState(j){
-  S=norm(j); PHOTOS=j.photos||[]; AVATARS=j.avatars||{}; store.set("cloud",j);
+  SVER=j.ver||1; S=norm(j); PHOTOS=j.photos||[]; AVATARS=j.avatars||{}; store.set("cloud",j);
   const a=JSON.stringify([j.spots,j.plan,j.costs]), p=JSON.stringify(PHOTOS);
   if(a!==sigA){ sigA=a; sigP="";
     if(j.spots&&j.spots.length){ const sp=j.spots.map(toSpot).filter(x=>x.id&&x.name); if(sp.length) SPOTS=sp; }
@@ -1366,13 +1367,14 @@ function applyState(j){
 }
 async function refresh(){
   if(!API_URL||!API_KEY||pending) return;
-  try{ const j=await call(null); if(!pending){ applyState(j); syncState="cloud"; if(!getMe()&&$("#gate").hidden) showGate("who"); } }
+  const e=epoch;
+  try{ const j=await call(null); if(!pending&&e===epoch){ applyState(j); syncState="cloud"; if(!getMe()&&$("#gate").hidden) showGate("who"); } }
   catch(e){ if(e.message==="key"){ logout(); return; } syncState="error"; }
   renderSync();
 }
 // 画面は先に書き換え、送信は1件ずつ順番に。全部送り終えたらサーバーの内容で上書きする。
 function write(body,localFn,quiet){
-  localFn();
+  epoch++; localFn();
   if(!API_URL){ store.set("shared",S); renderShared(); return Promise.resolve(true); }
   const cached=store.get("cloud",null); if(cached) store.set("cloud",{...cached,members:S.members,exps:S.exps,udon:S.udon,udonLog:S.ulog});  // 送信中に開き直しても消えないように
   renderShared(); pending++; syncState="saving"; renderSync(); if(!quiet) busy(1);
@@ -1385,14 +1387,13 @@ const mut={
   delMember:n=>write({action:"delMember",name:n},()=>{ S.members=S.members.filter(m=>m!==n); }),
   addExp:e=>write({action:"addExp",...e},()=>{ S.exps.push(e); }),
   delExp:e=>write({action:"delExp",id:e.id},()=>{ S.exps=S.exps.filter(x=>x.id!==e.id); }),
-  // 連打するので止めない。増やすときは「どの店の、何を」も一緒に残す（size は 小・中・大・天・酒）。減らすときは id の1つ（なければ最後の1つ）を消す。
-  udon:(n,d,spot,id,size)=>write({action:"udon",name:n,delta:d,spot:spot||"",id:id||"",size:size||""},()=>{ let w=0;
-    if(d>0){ w=udWof(size); S.ulog.push({id,name:n,spot:spot||"",size:size||"小",t:Date.now()}); }
-    else{ let i=-1; S.ulog.forEach((x,k)=>{ if(x.name===n&&(!id||x.id===id)) i=k; }); if(i>=0){ w=udW(S.ulog[i]); S.ulog.splice(i,1); } else w=1; }
-    S.udon[n]=Math.max(0,(S.udon[n]||0)+(d>0?w:-w)); },true),
+  // 記録を1つ消す（id の1つ）。押しかけの分があれば先に送る。
+  udon:(n,d,spot,id,size)=>{ udFlush(); return write({action:"udon",name:n,delta:-1,spot:"",id:id||"",size:""},()=>{ let w=1, i=-1;
+    S.ulog.forEach((x,k)=>{ if(x.name===n&&(!id||x.id===id)) i=k; }); if(i>=0){ w=udW(S.ulog[i]); S.ulog.splice(i,1); }
+    S.udon[n]=Math.max(0,(S.udon[n]||0)-w); }); },
   // 記録した1つの、店やサイズを直す
-  udonEdit:(n,id,spot,size)=>write({action:"udonSpot",name:n,id,spot,size},()=>{ const x=S.ulog.find(y=>y.id===id); if(!x) return;
-    S.udon[n]=Math.max(0,(S.udon[n]||0)+udWof(size)-udW(x)); x.spot=spot; x.size=size; },true),
+  udonEdit:(n,id,spot,size)=>{ udFlush(); return write({action:"udonSpot",name:n,id,spot,size},()=>{ const x=S.ulog.find(y=>y.id===id); if(!x) return;
+    S.udon[n]=Math.max(0,(S.udon[n]||0)+udWof(size)-udW(x)); x.spot=spot; x.size=size; }); },
 };
 /* ---------- ログイン: あいことば → ニックネーム ---------- */
 let polling=false;
@@ -1754,9 +1755,28 @@ function renderUdLog(){
     ul.append(el("li",{},el("time",{textContent:udTime(x.t)}),sel,sz,rm)); });
   if(rest>0) ul.append(el("li",{},el("span",{className:"lead",textContent:"このほかに、店の記録がない "+tama(rest)+"玉"})));
 }
-function bump(d,size){ const me=getMe(); if(!me){ $("#udRank").textContent="先に自分の名前を選んでください"; return; }
-  if(d<0&&(S.udon[me]||0)<=0&&!S.ulog.some(x=>x.name===me)) return;
-  if(d>0) mut.udon(me,1,udSel().id,"u"+Math.random().toString(36).slice(2,9),size); else mut.udon(me,-1); }
+/* 連打はまず手元だけで数え、押すのが 1.5 秒止まったら、クルクルを出してまとめて送り、数を確定させる。
+   送っている間と、押しかけの間は、ほかの人の更新で画面を上書きしない。 */
+let udBuf=[], udTimer=0, udWho="";
+function udFlush(){
+  clearTimeout(udTimer); if(!udBuf.length) return;
+  const items=udBuf, n=udWho; udBuf=[]; busy(1);
+  const send=()=>SVER>=2 ? call({action:"udonBatch",name:n,items})
+    : items.reduce((q,x)=>q.then(()=>call({action:"udon",name:n,delta:1,spot:x.spot,id:x.id,size:x.size})),Promise.resolve());   // 古いスクリプト向け: 1つずつ送る
+  const done=chain.then(send).then(j=>{ pending--; if(!pending){ applyState(j); syncState="cloud"; renderSync(); } },
+    ()=>{ if(SVER>=2){ if(udBuf.length) pending--; udBuf=items.concat(udBuf); udTimer=setTimeout(udFlush,5000); syncState="error"; renderSync(); }   // 送れなかった分は取っておいて、あとで送り直す（同じものは二重に数えない）
+          else{ pending--; syncState="error"; renderSync(); sigA=sigP=sigV=""; if(!pending) setTimeout(refresh,1500); } });
+  chain=done; done.then(()=>busy(-1));
+}
+document.addEventListener("visibilitychange",()=>{ if(document.hidden) udFlush(); });
+function bump(d,size){ const who=getMe(); if(!who){ $("#udRank").textContent="先に自分の名前を選んでください"; return; }
+  const it={id:"u"+Math.random().toString(36).slice(2,9),spot:udSel().id,size};
+  S.udon[who]=(S.udon[who]||0)+udWof(size); S.ulog.push({id:it.id,name:who,spot:it.spot,size,t:Date.now()});
+  if(!API_URL){ store.set("shared",S); renderShared(); return; }
+  if(!udBuf.length){ pending++; epoch++; } udWho=who; udBuf.push(it);
+  const cached=store.get("cloud",null); if(cached) store.set("cloud",{...cached,udon:S.udon,udonLog:S.ulog});
+  syncState="saving"; renderShared();
+  clearTimeout(udTimer); udTimer=setTimeout(udFlush,1500); }
 document.querySelectorAll(".pm [data-size]").forEach(b=>b.addEventListener("click",()=>bump(1,b.dataset.size)));
 
 /* ---------- 費用（レシート） ---------- */
