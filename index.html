@@ -16,7 +16,7 @@
 @property --fill{ syntax:"<number>";  inherits:true; initial-value:0 }
 
 :root{
-  color-scheme:light dark;
+  color-scheme:light;   /* 端末がダークモードでも、明るい配色に固定する */
   --ai:oklch(.34 .15 268); --ai-2:oklch(.41 .16 266); --ai-deep:oklch(.22 .09 268);
   --dashi:oklch(.89 .17 95); --shu:oklch(.66 .21 33); --olive:oklch(.68 .15 128); --men:oklch(.97 .025 92);
   --bg:light-dark(var(--men),var(--ai-deep));
@@ -112,7 +112,6 @@ nav{position:fixed;z-index:1500;left:max(10px,env(safe-area-inset-left,0px));rig
 section.tab>.wrap{display:grid;gap:20px;padding-block:28px 8px}
 h2{font-size:26px;justify-self:start;rotate:-1.2deg;padding:0 8px;margin-top:8px;
   background:linear-gradient(#0000 55%,var(--dashi) 55% 92%,#0000 92%);color:var(--ink)}
-@media (prefers-color-scheme:dark){h2{background:linear-gradient(#0000 55%,color-mix(in oklch,var(--shu) 75%,#0000) 55% 92%,#0000 92%)}}
 h3{font-size:17px}
 .lead{color:var(--muted);font-size:13.5px;margin:0}
 .card{background:var(--card);border:2.5px solid var(--edge);box-shadow:var(--shadow);border-radius:16px;padding:16px;display:grid;gap:12px}
@@ -174,7 +173,6 @@ h3{font-size:17px}
 /* ---- 地図 ---- */
 #map{height:56vh;min-height:320px;border-radius:18px;border:2.5px solid var(--edge);box-shadow:var(--shadow);z-index:0;background:var(--line)}
 .leaflet-tile-pane{filter:saturate(1.35) contrast(1.05)}
-@media (prefers-color-scheme:dark){.leaflet-tile-pane{filter:invert(1) hue-rotate(205deg) saturate(.8) brightness(.95)}}
 .btn{display:inline-block;background:var(--dashi);color:var(--ai-deep);border:2.5px solid var(--edge);box-shadow:3px 3px 0 var(--edge);border-radius:999px;padding:9px 18px;font-family:var(--display);font-size:14px;text-decoration:none;transition:translate .1s,box-shadow .1s}
 .btn:active{translate:3px 3px;box-shadow:0 0 0 var(--edge)}
 .btn.ghost{background:var(--card);color:var(--ink)}
@@ -259,7 +257,7 @@ details.spot[open] summary::after{rotate:135deg}
 .round.ex.ten{background:var(--dashi)}
 .round.ex.sake{background:var(--olive)}
 .round.ex small{font-family:var(--dot);font-size:12.5px}
-.ulog .kind{flex:none;width:62px;font-family:var(--display);font-size:12px;text-align:center}
+.ulog .ukind{flex:none;width:62px;font-family:var(--display);font-size:12px;text-align:center}
 .round{width:48px;height:48px;border-radius:50%;border:2.5px solid var(--edge);box-shadow:3px 3px 0 var(--edge);background:var(--card);font-family:var(--display);font-size:22px;line-height:1;transition:translate .1s,box-shadow .1s}
 .round.fill{background:var(--shu);color:var(--ai-deep);flex:1;border-radius:999px;font-size:16px}
 .round:active{translate:3px 3px;box-shadow:0 0 0 var(--edge)}
@@ -1792,7 +1790,7 @@ function renderUdLog(){
   mine.forEach(x=>{ const sel=el("select",{}), ex=UD_X[x.size]; sel.setAttribute("aria-label",udTime(x.t)+" の店"); shopOptions(sel,x.spot,false);
     if(x.spot&&sel.value!==x.spot){ sel.append(el("option",{value:x.spot,textContent:udName(x.spot)})); sel.value=x.spot; }
     let sz;
-    if(ex) sz=el("span",{className:"kind",textContent:ex});   // 天ぷらとアルコールはサイズなし
+    if(ex) sz=el("span",{className:"ukind",textContent:ex});   // 天ぷらとアルコールはサイズなし
     else{ sz=el("select",{className:"sz"}); sz.setAttribute("aria-label",udTime(x.t)+" の一杯のサイズ"); Object.keys(UD_W).forEach(k=>sz.append(el("option",{value:k,textContent:k}))); sz.value=UD_W[x.size]?x.size:"小"; }
     const save=ev=>{ ev.target.blur(); mut.udonEdit(who,x.id,sel.value,ex?x.size:sz.value); }; sel.addEventListener("change",save); if(!ex) sz.addEventListener("change",save);
     const rm=el("button",{className:"x",type:"button",textContent:"消す"}); rm.setAttribute("aria-label",udTime(x.t)+" の記録を消す"); rm.addEventListener("click",()=>mut.udon(who,-1,"",x.id));
