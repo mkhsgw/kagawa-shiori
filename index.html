@@ -1847,7 +1847,7 @@ function renderCosts(){
 /* ---------- 割り勘: 払った人と「だれの分か」を選んで記録し、最少回数の精算を出す ---------- */
 const MCOL=["#ef5b2a","#6e8f1c","#8e44ad","#00897b","#d81b60","#c98a00","#3949ab","#5d4037"];
 const mcolor=m=>MCOL[Math.max(0,S.members.indexOf(m))%MCOL.length];
-let forSel=null;   // null = 全員
+let forSel=[];   // だれの分か。最初はだれも選んでいない。null = 全員
 const targets=e=>{ const t=(e.for||[]).filter(m=>S.members.includes(m)); return t.length?t:S.members.slice(); };
 function forNote(){
   const n=document.querySelectorAll("#expFor input:checked").length, y=Math.floor(Number($("#expAmount").value));
@@ -1911,7 +1911,7 @@ $("#expForm").addEventListener("submit",ev=>{ ev.preventDefault(); const hint=$(
   if(!(y>0)){ hint.textContent="金額を数字で入力してください。"; return; }
   if(!who.length){ hint.textContent="だれの分かを1人以上選んでください。"; return; }
   hint.textContent=""; mut.addExp({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),payer,yen:y,memo:$("#expMemo").value.trim(),for:who});
-  $("#expAmount").value=""; $("#expMemo").value=""; forSel=null; renderSplit(); });
+  $("#expAmount").value=""; $("#expMemo").value=""; forSel=[]; renderSplit(); });
 
 /* ---------- 持ち物（集計は CSS 側） ---------- */
 function renderCheck(){
