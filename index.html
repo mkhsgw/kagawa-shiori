@@ -638,7 +638,6 @@ footer{color:var(--muted);font-family:var(--dot);font-size:12px;padding-block:8p
       </div>
       <div class="pm">
         <div class="pm-row">
-          <button class="round" id="udMinus" type="button" aria-label="最後に押した1つを消す">−</button>
           <button class="round fill sz" type="button" data-size="小" aria-label="小を食べた（1玉）">小<small>+1</small></button>
           <button class="round fill sz" type="button" data-size="中" aria-label="中を食べた（1.5玉）">中<small>+1.5</small></button>
           <button class="round fill sz" type="button" data-size="大" aria-label="大を食べた（2玉）">大<small>+2</small></button>
@@ -1759,7 +1758,6 @@ function bump(d,size){ const me=getMe(); if(!me){ $("#udRank").textContent="先�
   if(d<0&&(S.udon[me]||0)<=0&&!S.ulog.some(x=>x.name===me)) return;
   if(d>0) mut.udon(me,1,udSel().id,"u"+Math.random().toString(36).slice(2,9),size); else mut.udon(me,-1); }
 document.querySelectorAll(".pm [data-size]").forEach(b=>b.addEventListener("click",()=>bump(1,b.dataset.size)));
-$("#udMinus").addEventListener("click",()=>bump(-1));
 
 /* ---------- 費用（レシート） ---------- */
 function renderCosts(){
