@@ -218,6 +218,8 @@ details.spot[open] summary::after{rotate:135deg}
 .ud-shop{grid-column:1/-1;display:grid;gap:4px;min-width:0;font-family:var(--display);font-size:12.5px}
 .ud-shop select{width:100%;min-width:0}
 .ud-near{grid-column:1/-1;justify-self:start}
+.ph-time{display:grid;gap:4px;min-width:0;font-family:var(--display);font-size:12.5px}
+.ph-time input{width:100%;min-width:0;box-sizing:border-box}
 .ud-here{font-size:12.5px;color:var(--muted);margin-top:2px}
 .ulog li{display:flex;align-items:center;gap:8px;min-width:0}
 .ulog time{flex:none;font-family:var(--dot);font-size:12.5px;font-variant-numeric:tabular-nums}
@@ -718,6 +720,7 @@ footer{color:var(--muted);font-family:var(--dot);font-size:12px;padding-block:8p
       <input class="vh" id="photoFile" type="file" accept="image/*">
       <div class="row whoami"><span class="who-name"></span><button class="btn small ghost relog" type="button">名前を変える</button></div>
       <select id="photoSpot" aria-label="場所"></select>
+      <label class="ph-time"><span>撮った日時</span><input id="photoTime" type="datetime-local"></label>
       <input id="photoCap" maxlength="40" placeholder="ひとこと（なくてもOK）" autocomplete="off" aria-label="ひとこと">
       <button class="btn" id="photoSend" type="submit">アップする</button>
       <p class="lead" id="photoHint"></p>
@@ -1474,7 +1477,11 @@ function shrink(file,max=1600){ return new Promise((res,rej)=>{ const u=URL.crea
     c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height);
     URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg",.82).split(",")[1]); };
   im.onerror=()=>{ URL.revokeObjectURL(u); rej(new Error("img")); }; im.src=u; }); }
-$("#photoFile").addEventListener("change",()=>{ const f=$("#photoFile").files[0]; $("#photoPick").textContent=f?"選択中: "+f.name:"写真を選ぶ・撮る"; });
+// 撮った日時。写真を選ぶと、その写真の日時を入れる（変えられる）。空なら今の時刻で投稿する。
+const dtLocal=t=>{ const d=new Date(t), p=x=>String(x).padStart(2,"0"); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+$("#photoTime").value=dtLocal(Date.now());
+$("#photoFile").addEventListener("change",()=>{ const f=$("#photoFile").files[0]; $("#photoPick").textContent=f?"選択中: "+f.name:"写真を選ぶ・撮る";
+  $("#photoTime").value=dtLocal(f&&f.lastModified&&f.lastModified<=Date.now()?f.lastModified:Date.now()); });
 $("#photoForm").addEventListener("submit",async ev=>{ ev.preventDefault();
   const hint=$("#photoHint"), f=$("#photoFile").files[0], me=getMe(), btn=$("#photoSend");
   if(!me){ hint.textContent="先に自分の名前を選んでください。"; return; }
@@ -1482,9 +1489,9 @@ $("#photoForm").addEventListener("submit",async ev=>{ ev.preventDefault();
   btn.disabled=true; hint.textContent="アップ中…（数秒かかります）";
   try{
     const data=await shrink(f);
-    const ok=await write({action:"addPhoto",data,spot:$("#photoSpot").value,by:me,caption:$("#photoCap").value.trim()},()=>{});
+    const ok=await write({action:"addPhoto",data,spot:$("#photoSpot").value,by:me,caption:$("#photoCap").value.trim(),time:(m=>m?`${m[1]}/${m[2]} ${m[3]}`:"")($("#photoTime").value.match(/^\d{4}-(\d{2})-(\d{2})T(\d{2}:\d{2})/))},()=>{});
     hint.textContent=ok?"アップしました。":"アップできませんでした。電波を確認してもう一度お試しください。";
-    if(ok){ $("#photoFile").value=""; $("#photoCap").value=""; $("#photoPick").textContent="写真を選ぶ・撮る"; }
+    if(ok){ $("#photoFile").value=""; $("#photoCap").value=""; $("#photoPick").textContent="写真を選ぶ・撮る"; $("#photoTime").value=dtLocal(Date.now()); }
   }catch(e){ hint.textContent="この画像は読み込めませんでした。別の写真でお試しください。"; }
   btn.disabled=false; });
 let viewing=null;
