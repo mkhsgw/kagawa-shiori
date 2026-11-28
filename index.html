@@ -975,7 +975,8 @@ function ticketEl(d,e){
 function photoBuckets(){
   const by={}, loose=[]; if(!ALL.length) return {by,loose};
   const y=DAYS[0].date.slice(0,4);
-  PHOTOS.forEach(p=>{ const m=String(p.time||"").match(/^(\d{2})\/(\d{2}) (\d{2}):(\d{2})/); let i=-1;
+  // スプレッドシートが「01:07」を「1:07」に直してしまうことがあるので、1けたでも読めるようにして、0 を補う
+  PHOTOS.forEach(p=>{ const m0=String(p.time||"").match(/^(\d{1,2})\/(\d{1,2}) (\d{1,2}):(\d{2})/), m=m0&&m0.map(x=>x.padStart(2,"0")); let i=-1;
     if(m){ const date=`${y}-${m[1]}-${m[2]}`, t=new Date(`${date}T${m[3]}:${m[4]}:00+09:00`);
       if(p.spot) ALL.forEach((e,k)=>{ if(e.day.date===date&&e.spot===p.spot&&(i<0||e.when<=t)) i=k; });   // 場所が合う予定を優先
       if(i<0&&t>=ALL[0].when) ALL.forEach((e,k)=>{ if(e.when<=t) i=k; }); }                                 // なければ、その時刻にやっていた予定
