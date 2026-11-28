@@ -290,6 +290,10 @@ details.spot[open] summary::after{rotate:135deg}
 .receipt .rnote{font-size:13px;line-height:1.6}
 .receipt .rhead{text-align:center;letter-spacing:.3em;font-size:13px}
 .receipt .rsub{font-size:12px;opacity:.7;margin-top:-6px}
+.receipt .rmore summary{list-style:none;cursor:pointer;padding:8px 0;margin:0}
+.receipt .rmore summary::-webkit-details-marker{display:none}
+.receipt .rmore summary::after{content:" ▼";letter-spacing:0;font-size:11px}
+.receipt .rmore[open] summary::after{content:" ▲"}
 .receipt hr{border:0;border-top:2px dashed #14173d;width:100%;margin:2px 0}
 .receipt .sum{font-size:20px}
 .form{display:grid;gap:8px;grid-template-columns:1fr 1fr}
@@ -1886,11 +1890,15 @@ function renderSplit(){
     if(shown>0){ count++; rc.append(line(`${d.m} → ${c.m}`,yen(shown),"sum")); }
     d.v-=pay; c.v-=pay; if(d.v<0.5) D.shift(); if(c.v<0.5) C.shift(); }
   if(!count) rc.append(el("p",{className:"rnote",textContent:"精算は不要です。"}));
-  rc.append(el("hr"),el("p",{className:"rhead",textContent:"うちわけ"}));
+  // うちわけは、ふだんはたたんでおく。開いたかどうかは、描き直しても覚えておく。
+  const det=el("details",{className:"rmore"},el("summary",{className:"rhead",textContent:"うちわけ"})); det.open=splitOpen;
+  det.addEventListener("toggle",()=>{ splitOpen=det.open; });
   members.forEach(m=>{ const v=paid[m]-owe[m];
-    rc.append(line(m,(v>0.5?"+":"")+yen(v)),el("p",{className:"rsub",textContent:`払った ${yen(paid[m])} ／ 自分の分 ${yen(owe[m])}`})); });
-  rc.append(el("hr"),el("p",{className:"rnote",textContent:"＋は受け取る人、−は払う人です。"}));
+    det.append(line(m,(v>0.5?"+":"")+yen(v)),el("p",{className:"rsub",textContent:`払った ${yen(paid[m])} ／ 自分の分 ${yen(owe[m])}`})); });
+  det.append(el("hr"),el("p",{className:"rnote",textContent:"＋は受け取る人、−は払う人です。"}));
+  rc.append(el("hr"),det);
 }
+let splitOpen=false;
 $("#memberForm").addEventListener("submit",ev=>{ ev.preventDefault(); const v=$("#memberName").value.trim().replace(/[,、]/g,""); if(!v) return;
   $("#memberHint").textContent=""; mut.addMember(v); $("#memberName").value=""; });
 $("#expAmount").addEventListener("input",forNote);
