@@ -326,7 +326,7 @@ ul.plain li span{min-width:0;flex:1}
 .board .pos{flex:none;font-family:var(--display);width:28px;height:28px;display:grid;place-items:center;border:2px solid var(--edge);border-radius:50%;background:var(--card)}
 .board li:first-child .pos{background:var(--dashi);color:var(--ai-deep);rotate:-8deg}
 .board li.mine{font-weight:900}
-.board .avatar{border-width:2px;box-shadow:none}
+.board .avatar{flex:none;min-width:var(--s);border-width:2px;box-shadow:none}   /* ul.plain li span の flex:1 に負けて横に伸びないように */
 .avbtn{flex:none;background:none;border:0;padding:0;border-radius:50%;line-height:0;cursor:pointer}
 /* ---- 写真: ポラロイド ---- */
 .vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
