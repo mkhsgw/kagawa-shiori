@@ -259,7 +259,8 @@ details.spot[open] summary::after{rotate:135deg}
 .pm-row{display:flex;gap:10px;align-items:center}
 .round.ex{width:100%;height:48px;display:flex;justify-content:center;align-items:center;gap:10px}
 .round.ex.ten{background:var(--dashi)}
-.round.ex.sake{background:var(--olive)}
+.round.ex.sake{background:#ffe9a0}
+.round .kin{width:22px;height:22px;vertical-align:-5px;margin-right:6px}
 .round.ex small{font-family:var(--dot);font-size:12.5px}
 .ulog .ukind{flex:none;width:62px;font-family:var(--display);font-size:12px;text-align:center}
 .round{width:48px;height:48px;border-radius:50%;border:2.5px solid var(--edge);box-shadow:3px 3px 0 var(--edge);background:var(--card);font-family:var(--display);font-size:22px;line-height:1;transition:translate .1s,box-shadow .1s}
@@ -661,7 +662,7 @@ footer{color:var(--muted);font-family:var(--dot);font-size:12px;padding-block:8p
           <button class="round fill sz" type="button" data-size="大" aria-label="大を食べた（2玉）">大<small>+2</small></button>
         </div>
         <button class="round fill ex ten" type="button" data-size="天">天ぷら ＋1<small id="udTen"></small></button>
-        <button class="round fill ex sake" type="button" data-size="酒">アルコール ＋1<small id="udSake"></small></button>
+        <button class="round fill ex sake" type="button" data-size="酒"><svg class="kin" viewBox="0 -1 25 25" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffd23a" stroke="currentColor" stroke-width="1.6"/><path d="M5 15a8 8 0 0 0 13 3" fill="none" stroke="#c98a00" stroke-width="2" stroke-linecap="round"/><ellipse cx="8.5" cy="7.5" rx="3" ry="1.8" fill="#fff" opacity=".85" transform="rotate(-30 8.5 7.5)"/><path d="M18.5 0Q19.3 4.7 24 5.5Q19.3 6.3 18.5 11Q17.7 6.3 13 5.5Q17.7 4.7 18.5 0Z" fill="#fffbe0" stroke="currentColor" stroke-width=".9" stroke-linejoin="round"/></svg>XXX ＋1<small id="udSake"></small></button>
       </div>
       <div class="row whoami"><span class="who-name"></span><button class="btn small ghost relog" type="button">名前を変える</button></div>
     </div>
@@ -1694,9 +1695,9 @@ $("#clearLoc").addEventListener("click",()=>{ const b=$("#clearLoc"), who=getMe(
   write({action:"clearLoc",name:who},()=>{ delete LOCS[who]; sigL=""; drawMembers(); }); });
 
 /* ---------- うどんカウンター（数字と麺の量は CSS の @property が動かす） ---------- */
-const UD_W={"小":1,"中":1.5,"大":2}, UD_X={"天":"天ぷら","酒":"アルコール"}, udWof=k=>UD_X[k]?0:(UD_W[k]||1), udW=x=>udWof(x.size), tama=v=>String(Math.round(v*2)/2);
+const UD_W={"小":1,"中":1.5,"大":2}, UD_X={"天":"天ぷら","酒":"XXX"}, udWof=k=>UD_X[k]?0:(UD_W[k]||1), udW=x=>udWof(x.size), tama=v=>String(Math.round(v*2)/2);
 const udCnt=(n,k)=>S.ulog.filter(x=>x.name===n&&x.size===k).length;
-// どんぶりの絵。20玉まで中身が増え、こえると山盛りになってふちから垂れる。天ぷらは上にのり、アルコールはジョッキが並ぶ。
+// どんぶりの絵。20玉まで中身が増え、こえると山盛りになってふちから垂れる。天ぷらは上にのり、XXX は金の玉が下に並ぶ。（記録の種類は、前からの「酒」のまま）
 function bowlArt(n,ten,sake){
   const E="var(--edge)", N="oklch(.95 .06 92)", NS="#c9a544", f=Math.min(1,n/20), over=Math.max(0,n-20);
   const mh=Math.min(70,over*3.5), peak=over>0?120-mh*.94:118, lvl=166-46*f;
@@ -1712,7 +1713,7 @@ function bowlArt(n,ten,sake){
     o+=`<path d="M17 121C25 ${120-mh*1.25} 115 ${120-mh*1.25} 123 121Q70 132 17 121Z" fill="${N}" stroke="${B}" stroke-width="2.5" stroke-linejoin="round"/>`;
     for(let y=116;y>peak+6;y-=11){ const t=(120-y)/(mh*.94||1), half=50*Math.sqrt(Math.max(0,1-t*t))-8; if(half>8) o+=`<path d="${wave(70-half,70+half,y)}" fill="none" stroke="${NS}" stroke-width="2.5" stroke-linecap="round"/>`; }
   }
-  if(sake>=3) o+=`<ellipse cx="42" cy="146" rx="8" ry="5" fill="#ff8a9a" opacity=".85"/><ellipse cx="98" cy="146" rx="8" ry="5" fill="#ff8a9a" opacity=".85"/><path d="M52 139q5-5 10 0M78 139q5-5 10 0" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><path d="M63 150q7 6 14 0" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>`;
+
   if(over>0){   // ふちから垂れる麺
     const k=Math.min(6,Math.ceil(over/3)), len=Math.min(58,14+over*2.5), xs=[22,118,34,106,12,128];
     for(let i=0;i<k;i++){ const x=xs[i], l=len*(1-.12*(i%3)), d=`M${x} 118q${i%2?5:-5} ${l*.5} 0 ${l}`;
@@ -1723,20 +1724,22 @@ function bowlArt(n,ten,sake){
   for(let i=0;i<shown;i++){ const x=70+tp[i][0], y=ty+tp[i][1];
     o+=`<g transform="rotate(${i%2?12:-10} ${x} ${y})"><ellipse cx="${x}" cy="${y}" rx="14" ry="8.5" fill="#edb84f" stroke="#8a5a14" stroke-width="2"/><path d="M${x-8} ${y-1}q4-5 8 0t8-1" fill="none" stroke="#8a5a14" stroke-width="1.4" stroke-linecap="round"/></g>`; }
   let top=peak-8; if(shown) top=Math.min(top,ty-(shown>5?36:shown>3?25:14)-4);
-  // アルコール（ジョッキは4つまで並べ、あとは数で）
+  // XXX（金の玉は4つまで並べ、あとは数で）
   let bottom=over>0?184:180;
   if(sake>0){ const m=Math.min(4,sake);
-    for(let i=0;i<m;i++){ const x=6+i*27, y=192;
-      o+=`<path d="M${x+16} ${y+6}h5q4 0 4 4v6q0 4-4 4h-5" fill="none" stroke="${E}" stroke-width="2.5"/><rect x="${x}" y="${y}" width="16" height="24" rx="2" fill="#f2b632" stroke="${E}" stroke-width="2.5"/><path d="M${x-1} ${y+1}q3-7 9-4q6-4 9 4z" fill="#fff" stroke="${E}" stroke-width="2"/>`; }
-    if(sake>4) o+=`<text x="116" y="212" font-size="15" font-family="var(--display)" fill="var(--ink)">+${sake-4}</text>`;
+    o+=`<defs><radialGradient id="kinG" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff6b8"/><stop offset=".45" stop-color="#ffd23a"/><stop offset="1" stop-color="#c98a00"/></radialGradient></defs>`;
+    for(let i=0;i<m;i++){ const x=17+i*27, y=206;
+      o+=`<circle cx="${x}" cy="${y}" r="11" fill="url(#kinG)" stroke="${E}" stroke-width="2.2"/><ellipse cx="${x-4}" cy="${y-5}" rx="3.4" ry="2" fill="#fff" opacity=".85" transform="rotate(-30 ${x-4} ${y-5})"/>`
+        +`<path d="M${x+7.5} ${y-14}q.9 5.6 6.5 6.5q-5.6.9-6.5 6.5q-.9-5.6-6.5-6.5q5.6-.9 6.5-6.5z" fill="#fffbe0" stroke="${E}" stroke-width="1.1" stroke-linejoin="round"/>`; }
+    if(sake>4) o+=`<text x="118" y="212" font-size="15" font-family="var(--display)" fill="var(--ink)">+${sake-4}</text>`;
     bottom=222; }
-  return `<svg viewBox="-4 ${top} 148 ${bottom-top}" role="img" aria-label="うどん${tama(n)}玉、天ぷら${ten}個、アルコール${sake}杯のどんぶり"><g${sake>=5?' class="tipsy"':""}>${o}</g></svg>`;
+  return `<svg viewBox="-4 ${top} 148 ${bottom-top}" role="img" aria-label="うどん${tama(n)}玉、天ぷら${ten}個、XXX${sake}玉のどんぶり"><g>${o}</g></svg>`;
 }
 function renderUdon(){
   const me=getMe(), n=me?(S.udon[me]||0):0, c=$("#udCount"), b=$("#bowl"), ten=me?udCnt(me,"天"):0, sake=me?udCnt(me,"酒"):0;
   c.style.setProperty("--n",Math.floor(n)); c.classList.toggle("half",n%1!==0); c.setAttribute("aria-label",tama(n)+"玉");
   const sig=n+"/"+ten+"/"+sake; if(b.dataset.sig!==sig){ b.dataset.sig=sig; $("#bowlArt").innerHTML=bowlArt(n,ten,sake); }
-  b.classList.toggle("hot",n>0); $("#udTen").textContent=ten+"個"; $("#udSake").textContent=sake+"杯";
+  b.classList.toggle("hot",n>0); $("#udTen").textContent=ten+"個"; $("#udSake").textContent=sake+"玉";
   $("#udRank").textContent = !me?"名前を選ぶと数えられます":n===0?"まだ0玉":n<3?"うどん見習い":n<6?"はしご初段":n<10?"讃岐の旅人":"うどん県 名誉県民";
   const bd=$("#udBoard"); bd.textContent="";
   const rows=S.members.map(m=>({m,v:S.udon[m]||0})).sort((a,b)=>b.v-a.v);
@@ -1757,12 +1760,12 @@ function openUdDetail(n){
   d.dataset.who=n; $("#udDlgTitle").textContent=n+" の内訳";
   $("#udDlgArt").innerHTML=bowlArt(v,ten,sake);
   const tot=$("#udDlgTotal"); tot.textContent="";
-  [["うどん",tama(v)+"玉"],["天ぷら",ten+"個"],["アルコール",sake+"杯"]].forEach(x=>tot.append(el("div",{},el("dt",{textContent:x[0]}),el("dd",{textContent:x[1]}))));
+  [["うどん",tama(v)+"玉"],["天ぷら",ten+"個"],["XXX",sake+"玉"]].forEach(x=>tot.append(el("div",{},el("dt",{textContent:x[0]}),el("dd",{textContent:x[1]}))));
   // 店ごと
   const by={}; mine.forEach(x=>{ const o=by[x.spot]=by[x.spot]||{u:0,t:0,s:0}; if(x.size==="天") o.t++; else if(x.size==="酒") o.s++; else o.u+=udW(x); });
   const sh=$("#udDlgShops"); sh.textContent="";
   Object.keys(by).sort((a,b)=>by[b].u-by[a].u).forEach(k=>{ const o=by[k];
-    sh.append(el("li",{},el("span",{className:"who",textContent:udName(k)}),el("span",{className:"settle",textContent:[o.u?tama(o.u)+"玉":"",o.t?"天"+o.t:"",o.s?"酒"+o.s:""].filter(Boolean).join("・")}))); });
+    sh.append(el("li",{},el("span",{className:"who",textContent:udName(k)}),el("span",{className:"settle",textContent:[o.u?tama(o.u)+"玉":"",o.t?"天"+o.t:"",o.s?"XXX"+o.s:""].filter(Boolean).join("・")}))); });
   const rest=v-mine.reduce((a,x)=>a+udW(x),0);
   if(rest>0) sh.append(el("li",{},el("span",{className:"who lead",textContent:"店の記録がない分"}),el("span",{className:"settle",textContent:tama(rest)+"玉"})));
   if(!sh.children.length) sh.append(el("li",{},el("span",{className:"lead",textContent:"まだ記録がありません。"})));
@@ -1811,7 +1814,7 @@ function renderUdLog(){
   mine.forEach(x=>{ const sel=el("select",{}), ex=UD_X[x.size]; sel.setAttribute("aria-label",udTime(x.t)+" の店"); shopOptions(sel,x.spot,false);
     if(x.spot&&sel.value!==x.spot){ sel.append(el("option",{value:x.spot,textContent:udName(x.spot)})); sel.value=x.spot; }
     let sz;
-    if(ex) sz=el("span",{className:"ukind",textContent:ex});   // 天ぷらとアルコールはサイズなし
+    if(ex) sz=el("span",{className:"ukind",textContent:ex});   // 天ぷらと XXX はサイズなし
     else{ sz=el("select",{className:"sz"}); sz.setAttribute("aria-label",udTime(x.t)+" の一杯のサイズ"); Object.keys(UD_W).forEach(k=>sz.append(el("option",{value:k,textContent:k}))); sz.value=UD_W[x.size]?x.size:"小"; }
     const save=ev=>{ ev.target.blur(); mut.udonEdit(who,x.id,sel.value,ex?x.size:sz.value); }; sel.addEventListener("change",save); if(!ex) sz.addEventListener("change",save);
     const rm=el("button",{className:"x",type:"button",textContent:"消す"}); rm.setAttribute("aria-label",udTime(x.t)+" の記録を消す"); rm.addEventListener("click",()=>mut.udon(who,-1,"",x.id));
