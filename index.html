@@ -326,6 +326,8 @@ ul.plain li span{min-width:0;flex:1}
 .board .pos{flex:none;font-family:var(--display);width:28px;height:28px;display:grid;place-items:center;border:2px solid var(--edge);border-radius:50%;background:var(--card)}
 .board li:first-child .pos{background:var(--dashi);color:var(--ai-deep);rotate:-8deg}
 .board li.mine{font-weight:900}
+.board .avatar{border-width:2px;box-shadow:none}
+.avbtn{flex:none;background:none;border:0;padding:0;border-radius:50%;line-height:0;cursor:pointer}
 /* ---- 写真: ポラロイド ---- */
 .vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .drop{display:grid;place-items:center;min-height:92px;padding:12px;text-align:center;font-family:var(--display);border:2.5px dashed var(--edge);border-radius:12px;cursor:pointer;
@@ -1507,7 +1509,7 @@ function openViewer(p){
   viewing=p; const v=$("#viewer"); const im=photoImg(p,1600); im.loading="eager";
   $("#viewImg").replaceChildren(im); $("#viewCap").textContent=p.caption||spotName(p.spot)||"";
   $("#viewMeta").textContent=[spotName(p.spot),p.by,p.time].filter(Boolean).join("・");
-  const d=$("#viewDel"); d.textContent="削除"; d.dataset.armed="";
+  const d=$("#viewDel"); d.textContent="削除"; d.dataset.armed=""; d.hidden=!!p.avatar;   // アイコンはここからは消させない
   if(!v.open) v.showModal();
 }
 $("#viewClose").addEventListener("click",()=>$("#viewer").close());
@@ -1741,7 +1743,11 @@ function renderUdon(){
   if(!rows.length) bd.append(el("li",{},el("span",{className:"lead",textContent:"メンバーを追加すると、全員の玉数がここに並びます。"})));
   rows.forEach((r,i)=>{ const more=el("button",{type:"button",className:"settle udmore",textContent:tama(r.v)+"玉"}); more.setAttribute("aria-label",r.m+" の内訳を見る（"+tama(r.v)+"玉）");
     more.addEventListener("click",()=>openUdDetail(r.m));
-    bd.append(el("li",{className:r.m===me?"mine":""},el("span",{className:"pos",textContent:String(i+1)}),el("span",{className:"who",textContent:r.m}),more)); });
+    // アイコン。写真を設定している人は、押すと大きく見られる。
+    let av=avatarEl(r.m,34);
+    if(AVATARS[r.m]){ const b=el("button",{type:"button",className:"avbtn"},av); b.setAttribute("aria-label",r.m+" のアイコンを大きく表示");
+      b.addEventListener("click",()=>openViewer({id:AVATARS[r.m],caption:r.m+" のアイコン",avatar:true})); av=b; }
+    bd.append(el("li",{className:r.m===me?"mine":""},el("span",{className:"pos",textContent:String(i+1)}),av,el("span",{className:"who",textContent:r.m}),more)); });
   if($("#udDlg").open) openUdDetail($("#udDlg").dataset.who);
   renderUdShop(); renderUdLog();
 }
