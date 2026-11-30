@@ -256,6 +256,9 @@ details.spot[open] summary::after{rotate:135deg}
 .count::before{content:counter(n)}
 .count.half::before{content:counter(n) ".5"}
 .count small{font-size:20px;color:var(--ink);margin-left:4px}
+.count{white-space:nowrap}
+.count.w3{font-size:54px}   /* 「9.5」「10」など3文字 */
+.count.w4{font-size:42px}   /* 「10.5」など4文字以上。「玉」が次の行に落ちないように小さくする */
 .rank{font-family:var(--display);font-size:15px}
 .pm{display:grid;gap:10px;grid-column:1/-1;min-width:0}
 .pm-row{display:flex;gap:10px;align-items:center}
@@ -1804,7 +1807,7 @@ function openRanks(n){
 }
 function renderUdon(){
   const me=getMe(), n=me?(S.udon[me]||0):0, c=$("#udCount"), b=$("#bowl"), ten=me?udCnt(me,"天"):0, sake=me?udCnt(me,"酒"):0;
-  c.style.setProperty("--n",Math.floor(n)); c.classList.toggle("half",n%1!==0); c.setAttribute("aria-label",tama(n)+"玉");
+  c.style.setProperty("--n",Math.floor(n)); c.classList.toggle("half",n%1!==0); c.classList.toggle("w3",tama(n).length===3); c.classList.toggle("w4",tama(n).length>=4); c.setAttribute("aria-label",tama(n)+"玉");
   const sig=n+"/"+ten+"/"+sake; if(b.dataset.sig!==sig){ b.dataset.sig=sig; $("#bowlArt").innerHTML=bowlArt(n,ten,sake); }
   b.classList.toggle("hot",n>0); $("#udTen").textContent=ten+"個"; $("#udSake").textContent=sake+"玉";
   const rk=$("#udRank"); rk.textContent="";
