@@ -1894,9 +1894,9 @@ function renderUdStar(){
 }
 // うどんランキング。店ごとに、付いた星の合計が多い順（同じなら平均が高い順）。星のない記録は入れない。
 const rkRows=mine=>{ const who=getMe(), by={};
-  // 星は、1人につき1つの店で1回だけ数える。同じ店で何杯か食べた人は、いちばん新しい一杯の星を使う。
+  // 星は、1人につき1つの店で1回だけ数える。同じ店で何杯か食べた人は、いちばん高い星を使う。
   S.ulog.forEach(x=>{ if(!x.spot||!(x.star>=1)||udW(x)<=0||(mine&&x.name!==who)) return; const o=by[x.spot]=by[x.spot]||{id:x.spot,who:{}};
-    const p=o.who[x.name]=o.who[x.name]||{star:0,t:-1,n:0}; p.n++; if(x.t>=p.t){ p.t=x.t; p.star=x.star; } });
+    const p=o.who[x.name]=o.who[x.name]||{star:0,t:-1,n:0}; p.n++; if(x.star>p.star) p.star=x.star; });
   return Object.values(by).map(o=>{ const v=Object.values(o.who), sum=v.reduce((a,p)=>a+p.star,0); return {...o,sum,n:v.length,avg:sum/v.length}; }).sort((a,b)=>b.sum-a.sum||b.avg-a.avg); };
 function renderUdRank(){
   $("#tab-udon").classList.toggle("rk",udTab==="rank");
@@ -1915,7 +1915,7 @@ function openRk(id){
   if(!r) ul.append(el("li",{},el("span",{className:"lead",textContent:"星の付いた記録がありません。"})));
   // だれが星いくつを付けたか（星の多い順）
   else Object.keys(r.who).sort((a,b)=>r.who[b].star-r.who[a].star).forEach(n=>{ const x=r.who[n];
-    ul.append(el("li",{},avatarEl(n,30),el("span",{className:"who"},n,x.n>1?el("span",{className:"brk",textContent:x.n+"杯（いちばん新しい星）"}):""),starsEl(x.star),el("span",{className:"settle",textContent:String(x.star)}))); });
+    ul.append(el("li",{},avatarEl(n,30),el("span",{className:"who"},n,x.n>1?el("span",{className:"brk",textContent:x.n+"杯（いちばん高い星）"}):""),starsEl(x.star),el("span",{className:"settle",textContent:String(x.star)}))); });
   if(!d.open) d.showModal();
 }
 $("#udTabA").addEventListener("click",()=>{ udTab="count"; renderUdRank(); });
