@@ -1790,7 +1790,7 @@ function bowlArt(n,ten,sake){
   return `<svg viewBox="-4 ${top} 148 ${bottom-top}" role="img" aria-label="うどん${tama(n)}玉、天ぷら${ten}個、XXX${sake}玉のどんぶり"><g>${o}</g></svg>`;
 }
 // 称号。玉数（うどんの分）で決まる。
-const UD_RANKS=[[0,"まだ0玉"],[0.5,"うどん見習い"],[3,"はしご初段"],[6,"讃岐の旅人"],[10,"うどん県 名誉県民"],[15,"うどん国 議長"],[20,"うどん神"]];
+const UD_RANKS=[[0,"まだ0玉"],[0.5,"うどん見習い"],[3,"はしご初段"],[6,"讃岐の旅人"],[10,"うどん県 名誉県民"],[15,"うどん騎士"],[20,"うどん神"]];
 const udRankOf=n=>{ let r=UD_RANKS[0][1]; UD_RANKS.forEach(x=>{ if(n>=x[0]) r=x[1]; }); return r; };
 function openRanks(n){
   const ul=$("#rankList"), cur=udRankOf(n); ul.textContent="";
