@@ -1500,9 +1500,10 @@ function write(body,localFn,quiet,key){
   const cached=store.get("cloud",null); if(cached) store.set("cloud",{...cached,members:S.members,exps:S.exps,udon:S.udon,udonLog:S.ulog});  // 送信中に開き直しても消えないように
   const big=typeof body.data==="string"&&!!body.data, block=!quiet&&(big||!!WAIT[body.action]);
   const k=key||(block?"":"o"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  if(k) body={...body,op:k};   // 送信の番号。サーバーは同じ番号を2回処理しないので、送り直しても二重に登録されない
   if(k&&!key) store.set("outbox",store.get("outbox",[]).concat({k,body}));
   renderShared(); pending++; syncState="saving"; renderSync(); if(block) busy(1);
-  const send=()=>call(body).catch(e=>{ if(!k||!(e instanceof TypeError)) throw e;   // 電波がない: 5秒おきに送り直す
+  const send=()=>call(body).catch(e=>{ if(!k||!(e instanceof TypeError||(SVER>=5&&e&&e.name==="AbortError"))) throw e;   // 電波がない・返事が来ない: 5秒おきに送り直す
     syncState="error"; renderSync(); return new Promise(r=>setTimeout(r,5000)).then(send); });
   const done=chain.then(send).then(j=>{ obDrop(k); pending--; if(!pending){ applyState(j); syncState="cloud"; } else syncState="saving"; renderSync(); return true; },
     ()=>{ obDrop(k); pending--; syncState="error"; renderSync(); sigA=sigP=sigV=""; if(!pending) setTimeout(refresh,1500); return false; });   // 失敗したら手元の先行表示を捨てて読み直す
