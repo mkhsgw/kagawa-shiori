@@ -1488,15 +1488,25 @@ async function refresh(){
   catch(e){ if(e.message==="key"){ logout(); return; } syncState="error"; }
   renderSync();
 }
-// 画面は先に書き換え、送信は1件ずつ順番に。全部送り終えたらサーバーの内容で上書きする。
-function write(body,localFn,quiet){
+// 画面は先に書き換えて、すぐ触れるようにする。送信は裏で1件ずつ順番に行い、全部送り終えたらサーバーの内容で上書きする。
+// 送る内容は、送り終えるまで端末に控えておく（outbox）。送る前に画面を閉じても、次に開いたときに送り直す。
+// 電波がなくて送れないときは、控えを残したまま、つながるまで送り直す。
+// クルクルで待たせるのは、先に画面へ反映できないもの（画像のアップロード、場所の追加と削除、枠の追加）だけ。
+const WAIT={addSlot:1,addSpot:1,delSpot:1};
+const obDrop=k=>{ if(k) store.set("outbox",store.get("outbox",[]).filter(x=>x.k!==k)); };
+function write(body,localFn,quiet,key){
   epoch++; localFn();
   if(!API_URL){ store.set("shared",S); renderShared(); return Promise.resolve(true); }
   const cached=store.get("cloud",null); if(cached) store.set("cloud",{...cached,members:S.members,exps:S.exps,udon:S.udon,udonLog:S.ulog});  // 送信中に開き直しても消えないように
-  renderShared(); pending++; syncState="saving"; renderSync(); if(!quiet) busy(1);
-  const done=chain.then(()=>call(body)).then(j=>{ pending--; if(!pending){ applyState(j); syncState="cloud"; renderSync(); } return true; },
-    ()=>{ pending--; syncState="error"; renderSync(); sigA=sigP=sigV=""; if(!pending) setTimeout(refresh,1500); return false; });   // 失敗したら手元の先行表示を捨てて読み直す
-  chain=done; if(!quiet) done.then(()=>busy(-1)); return done;
+  const big=typeof body.data==="string"&&!!body.data, block=!quiet&&(big||!!WAIT[body.action]);
+  const k=key||(block?"":"o"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  if(k&&!key) store.set("outbox",store.get("outbox",[]).concat({k,body}));
+  renderShared(); pending++; syncState="saving"; renderSync(); if(block) busy(1);
+  const send=()=>call(body).catch(e=>{ if(!k||!(e instanceof TypeError)) throw e;   // 電波がない: 5秒おきに送り直す
+    syncState="error"; renderSync(); return new Promise(r=>setTimeout(r,5000)).then(send); });
+  const done=chain.then(send).then(j=>{ obDrop(k); pending--; if(!pending){ applyState(j); syncState="cloud"; } else syncState="saving"; renderSync(); return true; },
+    ()=>{ obDrop(k); pending--; syncState="error"; renderSync(); sigA=sigP=sigV=""; if(!pending) setTimeout(refresh,1500); return false; });   // 失敗したら手元の先行表示を捨てて読み直す
+  chain=done; if(block) done.then(()=>busy(-1)); return done;
 }
 const mut={
   addMember:n=>write({action:"addMember",name:n},()=>{ if(!S.members.includes(n)) S.members.push(n); }),
@@ -1545,6 +1555,7 @@ function initShared(){
   if(!API_KEY){ showGate("pw"); return; }
   const c=store.get("cloud",null);
   if(c){ applyState(c); if(!getMe()) showGate("who"); }
+  store.get("outbox",[]).forEach(x=>write(x.body,()=>{},true,x.k));   // 前回、送り終える前に閉じた分を送り直す
   refresh(); startPolling(); resumeShare();
 }
 
@@ -2035,13 +2046,13 @@ function renderUdLog(){
 let udBuf=[], udTimer=0, udWho="";
 function udFlush(){
   clearTimeout(udTimer); if(!udBuf.length) return;
-  const items=udBuf, n=udWho; udBuf=[]; busy(1);
+  const items=udBuf, n=udWho; udBuf=[];
   const send=()=>SVER>=2 ? call({action:"udonBatch",name:n,items})
     : items.reduce((q,x)=>q.then(()=>call({action:"udon",name:n,delta:1,spot:x.spot,id:x.id,size:x.size,star:x.star})),Promise.resolve());   // 古いスクリプト向け: 1つずつ送る
   const done=chain.then(send).then(j=>{ pending--; if(!pending){ applyState(j); syncState="cloud"; renderSync(); } },
     ()=>{ if(SVER>=2){ if(udBuf.length) pending--; udBuf=items.concat(udBuf); udTimer=setTimeout(udFlush,5000); syncState="error"; renderSync(); }   // 送れなかった分は取っておいて、あとで送り直す（同じものは二重に数えない）
           else{ pending--; syncState="error"; renderSync(); sigA=sigP=sigV=""; if(!pending) setTimeout(refresh,1500); } });
-  chain=done; done.then(()=>busy(-1));
+  chain=done;
 }
 document.addEventListener("visibilitychange",()=>{ if(document.hidden) udFlush(); });
 function bump(d,size){ const who=getMe(); if(!who){ $("#udRank").textContent="先に自分の名前を選んでください"; return; }
