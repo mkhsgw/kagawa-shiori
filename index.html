@@ -218,6 +218,32 @@ details.spot[open] summary::after{rotate:135deg}
 .ud-shop{grid-column:1/-1;display:grid;gap:4px;min-width:0;font-family:var(--display);font-size:12.5px}
 .ud-shop select{width:100%;min-width:0}
 .ud-near{grid-column:1/-1;justify-self:start}
+/* 星（おいしさ） */
+.stars{display:inline-flex;gap:2px;line-height:1;font-size:17px;flex:none!important}
+.stars b,.stars button{font:inherit;font-weight:400;color:var(--card);-webkit-text-stroke:1.2px var(--edge);background:none;border:0;padding:0;margin:0;line-height:1}
+.stars .on{color:#f5b301}
+.stars button{cursor:pointer;padding:3px 2px}
+.ud-star{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;border:2px dashed var(--shu);border-radius:12px;padding:6px 12px;min-width:0}
+.ud-star>span{font-family:var(--display);font-size:12.5px;flex:none}
+.ud-star .stars{font-size:32px;gap:4px}
+.ud-star .stars button{-webkit-text-stroke-width:1.6px;padding:2px}
+.ud-star small{flex-basis:100%;font-size:12px;color:var(--muted)}
+.ulog li{flex-wrap:wrap}
+.ulog .ustar{flex-basis:100%;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);padding-bottom:4px;border-bottom:2px dotted var(--line)}
+.ulog .ustar .stars{font-size:22px}
+/* カウンター / うどんランキング の切り替え */
+.udtabs{display:grid;grid-template-columns:1fr 1fr;border:3px solid var(--edge);border-radius:999px;overflow:hidden;background:var(--card);margin-bottom:6px}
+.udtabs button{background:none;border:0;font-family:var(--display);font-size:14px;padding:10px 4px;color:inherit}
+.udtabs button[aria-selected="true"]{background:var(--edge);color:var(--dashi)}
+#tab-udon.rk>.wrap>:not(.udtabs):not(#udRankPane){display:none}
+#tab-udon:not(.rk) #udRankPane{display:none}
+.rkseg{display:flex;gap:6px;margin-bottom:10px}
+.rkseg button{border:2px solid var(--edge);border-radius:999px;background:var(--card);color:inherit;font-family:var(--display);font-size:12.5px;padding:4px 12px}
+.rkseg button[aria-pressed="true"]{background:var(--dashi);color:var(--ai-deep)}
+#rkList li{padding:6px 0;border-bottom:2px dotted var(--line)}
+.rkbtn{flex:1;min-width:0;background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:900;text-align:left}
+.rkbtn small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+.rsc{flex:none;text-align:right;font-family:var(--dot);font-size:18px;font-weight:900;display:grid;justify-items:end;gap:2px}
 .evset-spot{display:grid;gap:4px;min-width:0;font-weight:900;font-size:13px}
 #evSetHint:empty{display:none}
 .ph-time{display:grid;gap:4px;min-width:0;font-family:var(--display);font-size:12.5px}
@@ -655,10 +681,20 @@ footer{color:var(--muted);font-family:var(--dot);font-size:12px;padding-block:8p
   </div></section>
 
   <section class="tab" id="tab-udon" hidden><div class="wrap">
+    <div class="udtabs" role="tablist"><button type="button" role="tab" id="udTabA" aria-selected="true">カウンター</button><button type="button" role="tab" id="udTabB" aria-selected="false">うどんランキング</button></div>
+    <div id="udRankPane">
+      <h2>うどんランキング</h2>
+      <div class="card">
+        <div class="rkseg"><button type="button" id="rkAll" aria-pressed="true">みんなの平均</button><button type="button" id="rkMine" aria-pressed="false">自分の星</button></div>
+        <ul class="plain board" id="rkList"></ul>
+        <p class="lead" id="rkNote"></p>
+      </div>
+    </div>
     <h2>うどん玉カウンター</h2>
     <div class="card udon">
       <label class="ud-shop"><span>いま食べている店</span><select id="udShop"></select></label>
       <button class="btn small ghost ud-near" id="udNear" type="button" hidden></button>
+      <div class="ud-star"><span>おいしさ</span><div class="stars" id="udStar" role="radiogroup" aria-label="おいしさ（星1〜5）"></div><small id="udStarHint"></small></div>
       <div class="bowl" id="bowl" aria-hidden="true">
         <span class="steam"></span><span class="steam"></span><span class="steam"></span>
         <div id="bowlArt"></div>
@@ -819,6 +855,13 @@ footer{color:var(--muted);font-family:var(--dot);font-size:12px;padding-block:8p
     <ul class="plain ud-list" id="udDlgShops"></ul>
     <h4 id="udDlgLogHead">食べた順（新しい順）</h4>
     <ul class="plain ud-list ulog" id="udDlgLog"></ul>
+  </div>
+</dialog>
+
+<dialog class="bs" id="rkDlg" aria-labelledby="rkDlgTitle">
+  <div class="sheet">
+    <div class="row"><h3 id="rkDlgTitle" style="flex:1"></h3><button class="btn small ghost" id="rkDlgClose" type="button">とじる</button></div>
+    <ul class="plain ud-list" id="rkDlgList"></ul>
   </div>
 </dialog>
 
@@ -1459,6 +1502,7 @@ const mut={
     S.ulog.forEach((x,k)=>{ if(x.name===n&&(!id||x.id===id)) i=k; }); if(i>=0){ w=udW(S.ulog[i]); S.ulog.splice(i,1); }
     S.udon[n]=Math.max(0,(S.udon[n]||0)-w); }); },
   // 記録した1つの、店やサイズを直す
+  udonStar:(n,id,star)=>{ udFlush(); return write({action:"udonSpot",name:n,id,star},()=>{ const x=S.ulog.find(y=>y.id===id); if(x) x.star=star; }); },
   udonEdit:(n,id,spot,size)=>{ udFlush(); return write({action:"udonSpot",name:n,id,spot,size},()=>{ const x=S.ulog.find(y=>y.id===id); if(!x) return;
     S.udon[n]=Math.max(0,(S.udon[n]||0)+udWof(size)-udW(x)); x.spot=spot; x.size=size; }); },
 };
@@ -1792,6 +1836,51 @@ function bowlArt(n,ten,sake){
     bottom=222; }
   return `<svg viewBox="-4 ${top} 148 ${bottom-top}" role="img" aria-label="うどん${tama(n)}玉、天ぷら${ten}個、XXX${sake}玉のどんぶり"><g>${o}</g></svg>`;
 }
+// 星（おいしさ）。v は 0〜5。onPick を渡すと押して選べる。
+function starsEl(v,onPick,label){
+  const w=el("span",{className:"stars"}), k=Math.round(v||0);
+  for(let i=1;i<=5;i++){ const c=el(onPick?"button":"b",{textContent:"★",className:i<=k?"on":""});
+    if(onPick){ c.type="button"; c.setAttribute("aria-label",(label||"")+"星"+i+"つ"); c.setAttribute("aria-pressed",String(i===k)); c.addEventListener("click",()=>onPick(i)); }
+    w.append(c); }
+  if(!onPick) w.setAttribute("aria-label",k?"星"+k+"つ":"星なし");
+  return w;
+}
+let udStarSel=3, udTab="count", rkMine=false;
+function renderUdStar(){
+  const w=$("#udStar"); w.textContent="";
+  w.append(...starsEl(udStarSel,i=>{ udStarSel=i; renderUdStar(); }).children);
+  $("#udStarHint").textContent=API_URL&&SVER<4?"Google 側のスクリプトが古いため、星はまだ保存されません。":"星を選んでから 小・中・大 を押すと、その星で記録されます。";
+}
+// うどんランキング。店ごとに、付いた星の平均が高い順。星のない記録は入れない。
+const rkRows=mine=>{ const who=getMe(), by={};
+  S.ulog.forEach(x=>{ if(!x.spot||!(x.star>=1)||udW(x)<=0||(mine&&x.name!==who)) return; const o=by[x.spot]=by[x.spot]||{id:x.spot,sum:0,n:0,who:{}}; o.sum+=x.star; o.n++; const p=o.who[x.name]=o.who[x.name]||{sum:0,n:0}; p.sum+=x.star; p.n++; });
+  return Object.values(by).map(o=>({...o,avg:o.sum/o.n})).sort((a,b)=>b.avg-a.avg||b.n-a.n); };
+function renderUdRank(){
+  $("#tab-udon").classList.toggle("rk",udTab==="rank");
+  $("#udTabA").setAttribute("aria-selected",String(udTab!=="rank")); $("#udTabB").setAttribute("aria-selected",String(udTab==="rank"));
+  $("#rkAll").setAttribute("aria-pressed",String(!rkMine)); $("#rkMine").setAttribute("aria-pressed",String(rkMine));
+  const ul=$("#rkList"), rows=rkRows(rkMine); ul.textContent="";
+  if(!rows.length) ul.append(el("li",{},el("span",{className:"lead",textContent:rkMine?"まだ自分で星を付けた店がありません。":"まだ星の付いた記録がありません。"})));
+  rows.forEach((r,i)=>{ const b=el("button",{type:"button",className:"rkbtn"},udName(r.id),el("small",{textContent:rkMine?r.n+"杯":Object.keys(r.who).length+"人・"+r.n+"杯"}));
+    b.addEventListener("click",()=>openRk(r.id));
+    ul.append(el("li",{},el("span",{className:"pos",textContent:String(i+1)}),b,el("div",{className:"rsc"},r.avg.toFixed(1),starsEl(r.avg)))); });
+  $("#rkNote").textContent=rkMine?"自分が付けた星の平均が高い順です。":"店ごとに、みんなが付けた星の平均が高い順です。店を押すと、だれが星いくつを付けたかが見られます。星のない前の記録は入りません。「自分の記録」で星を付けると入ります。";
+  if($("#rkDlg").open) openRk($("#rkDlg").dataset.id);
+}
+function openRk(id){
+  const d=$("#rkDlg"), r=rkRows(false).find(x=>x.id===id), ul=$("#rkDlgList"); d.dataset.id=id; ul.textContent="";
+  $("#rkDlgTitle").textContent=udName(id)+(r?" ★"+r.avg.toFixed(1):"");
+  if(!r) ul.append(el("li",{},el("span",{className:"lead",textContent:"星の付いた記録がありません。"})));
+  else Object.keys(r.who).sort((a,b)=>r.who[b].sum/r.who[b].n-r.who[a].sum/r.who[a].n).forEach(n=>{ const p=r.who[n], a=p.sum/p.n;
+    ul.append(el("li",{},el("span",{className:"who",textContent:n}),starsEl(a),el("span",{className:"settle",textContent:(p.n>1?a.toFixed(1):String(a))+(p.n>1?"（"+p.n+"杯）":"")}))); });
+  if(!d.open) d.showModal();
+}
+$("#udTabA").addEventListener("click",()=>{ udTab="count"; renderUdRank(); });
+$("#udTabB").addEventListener("click",()=>{ udTab="rank"; renderUdRank(); });
+$("#rkAll").addEventListener("click",()=>{ rkMine=false; renderUdRank(); });
+$("#rkMine").addEventListener("click",()=>{ rkMine=true; renderUdRank(); });
+$("#rkDlgClose").addEventListener("click",()=>$("#rkDlg").close());
+$("#rkDlg").addEventListener("click",ev=>{ if(ev.target===$("#rkDlg")) $("#rkDlg").close(); });
 // 称号。玉数（うどんの分）で決まる。
 const UD_RANKS=[[0,"まだ0玉"],[0.5,"うどん見習い"],[3,"はしご初段"],[6,"讃岐の旅人"],[10,"うどん県 名誉県民"],[15,"讃岐に住め"],[20,"うどん人間"]];
 const udRankOf=n=>{ let r=UD_RANKS[0][1]; UD_RANKS.forEach(x=>{ if(n>=x[0]) r=x[1]; }); return r; };
@@ -1824,7 +1913,7 @@ function renderUdon(){
       b.addEventListener("click",()=>openViewer({id:AVATARS[r.m],caption:r.m+" のアイコン",avatar:true})); av=b; }
     bd.append(el("li",{className:r.m===me?"mine":""},el("span",{className:"pos",textContent:String(i+1)}),av,el("span",{className:"who",textContent:r.m}),more)); });
   if($("#udDlg").open) openUdDetail($("#udDlg").dataset.who);
-  renderUdShop(); renderUdLog();
+  renderUdShop(); renderUdLog(); renderUdStar(); renderUdRank();
 }
 /* ---- メンバーの内訳（玉数を押すと開く） ---- */
 function openUdDetail(n){
@@ -1843,7 +1932,7 @@ function openUdDetail(n){
   if(!sh.children.length) sh.append(el("li",{},el("span",{className:"lead",textContent:"まだ記録がありません。"})));
   // 時刻順
   const lg=$("#udDlgLog"); lg.textContent=""; $("#udDlgLogHead").hidden=!mine.length;
-  mine.forEach(x=>lg.append(el("li",{},el("time",{textContent:udTime(x.t)}),el("span",{className:"who",textContent:udName(x.spot)}),el("span",{className:"settle",textContent:UD_X[x.size]||(UD_W[x.size]?x.size:"小")}))));
+  mine.forEach(x=>lg.append(el("li",{},el("time",{textContent:udTime(x.t)}),el("span",{className:"who",textContent:udName(x.spot)}),el("span",{className:"settle",textContent:(UD_X[x.size]||(UD_W[x.size]?x.size:"小"))+(x.star>=1&&!UD_X[x.size]?" ★"+x.star:"")}))));
   if(!d.open) d.showModal();
 }
 $("#udDlgClose").addEventListener("click",()=>$("#udDlg").close());
@@ -1877,7 +1966,7 @@ function renderUdShop(){
   if(who&&(S.udon[who]||0)>0&&v.id){ const k=tama(S.ulog.filter(x=>x.name===who&&x.spot===v.id).reduce((a,x)=>a+udW(x),0));
     $("#udRank").append(el("div",{className:"ud-here",textContent:udName(v.id)+"で "+k+"玉"})); }
 }
-$("#udShop").addEventListener("change",()=>{ store.set("udSel",{id:$("#udShop").value,manual:true}); $("#udShop").blur(); renderUdon(); });
+$("#udShop").addEventListener("change",()=>{ udStarSel=3; store.set("udSel",{id:$("#udShop").value,manual:true}); $("#udShop").blur(); renderUdon(); });
 $("#udNear").addEventListener("click",()=>{ store.set("udSel",{id:$("#udNear").dataset.id,manual:false}); renderUdon(); });
 const udTime=t=>{ const d=new Date(t), p=x=>String(x).padStart(2,"0"), same=new Date().toDateString()===d.toDateString(); return (same?"":d.getDate()+"日 ")+p(d.getHours())+":"+p(d.getMinutes()); };
 function renderUdLog(){
@@ -1892,7 +1981,9 @@ function renderUdLog(){
     else{ sz=el("select",{className:"sz"}); sz.setAttribute("aria-label",udTime(x.t)+" の一杯のサイズ"); Object.keys(UD_W).forEach(k=>sz.append(el("option",{value:k,textContent:k}))); sz.value=UD_W[x.size]?x.size:"小"; }
     const save=ev=>{ ev.target.blur(); mut.udonEdit(who,x.id,sel.value,ex?x.size:sz.value); }; sel.addEventListener("change",save); if(!ex) sz.addEventListener("change",save);
     const rm=el("button",{className:"x",type:"button",textContent:"消す"}); rm.setAttribute("aria-label",udTime(x.t)+" の記録を消す"); rm.addEventListener("click",()=>mut.udon(who,-1,"",x.id));
-    ul.append(el("li",{},el("time",{textContent:udTime(x.t)}),sel,sz,rm)); });
+    const li=el("li",{},el("time",{textContent:udTime(x.t)}),sel,sz,rm);
+    if(!ex) li.append(el("div",{className:"ustar"},"おいしさ",starsEl(x.star,i=>mut.udonStar(who,x.id,i),udTime(x.t)+" の一杯を")));   // 星は押して変えられる
+    ul.append(li); });
   if(rest>0) ul.append(el("li",{},el("span",{className:"lead",textContent:"このほかに、店の記録がない "+tama(rest)+"玉"})));
 }
 /* 連打はまず手元だけで数え、押すのが 1.5 秒止まったら、クルクルを出してまとめて送り、数を確定させる。
@@ -1902,7 +1993,7 @@ function udFlush(){
   clearTimeout(udTimer); if(!udBuf.length) return;
   const items=udBuf, n=udWho; udBuf=[]; busy(1);
   const send=()=>SVER>=2 ? call({action:"udonBatch",name:n,items})
-    : items.reduce((q,x)=>q.then(()=>call({action:"udon",name:n,delta:1,spot:x.spot,id:x.id,size:x.size})),Promise.resolve());   // 古いスクリプト向け: 1つずつ送る
+    : items.reduce((q,x)=>q.then(()=>call({action:"udon",name:n,delta:1,spot:x.spot,id:x.id,size:x.size,star:x.star})),Promise.resolve());   // 古いスクリプト向け: 1つずつ送る
   const done=chain.then(send).then(j=>{ pending--; if(!pending){ applyState(j); syncState="cloud"; renderSync(); } },
     ()=>{ if(SVER>=2){ if(udBuf.length) pending--; udBuf=items.concat(udBuf); udTimer=setTimeout(udFlush,5000); syncState="error"; renderSync(); }   // 送れなかった分は取っておいて、あとで送り直す（同じものは二重に数えない）
           else{ pending--; syncState="error"; renderSync(); sigA=sigP=sigV=""; if(!pending) setTimeout(refresh,1500); } });
@@ -1910,8 +2001,8 @@ function udFlush(){
 }
 document.addEventListener("visibilitychange",()=>{ if(document.hidden) udFlush(); });
 function bump(d,size){ const who=getMe(); if(!who){ $("#udRank").textContent="先に自分の名前を選んでください"; return; }
-  const it={id:"u"+Math.random().toString(36).slice(2,9),spot:udSel().id,size};
-  S.udon[who]=(S.udon[who]||0)+udWof(size); S.ulog.push({id:it.id,name:who,spot:it.spot,size,t:Date.now()});
+  const it={id:"u"+Math.random().toString(36).slice(2,9),spot:udSel().id,size,star:UD_X[size]?0:udStarSel};
+  S.udon[who]=(S.udon[who]||0)+udWof(size); S.ulog.push({id:it.id,name:who,spot:it.spot,size,star:it.star,t:Date.now()});
   if(!API_URL){ store.set("shared",S); renderShared(); return; }
   if(!udBuf.length){ pending++; epoch++; } udWho=who; udBuf.push(it);
   const cached=store.get("cloud",null); if(cached) store.set("cloud",{...cached,udon:S.udon,udonLog:S.ulog});
