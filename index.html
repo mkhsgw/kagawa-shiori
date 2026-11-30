@@ -245,7 +245,8 @@ details.spot[open] summary::after{rotate:135deg}
 #rkDlgList .avatar{flex:none;min-width:var(--s);border-width:2px;box-shadow:none}
 #rkDlgList .brk{display:block;font-size:12px;font-weight:500;color:var(--muted)}
 .rkbtn small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
-.rsc{flex:none;text-align:right;font-family:var(--dot);font-size:18px;font-weight:900;display:grid;justify-items:end;gap:2px}
+.rsc{flex:none;font-family:var(--dot);font-size:22px;font-weight:900;display:flex;align-items:center;gap:4px}
+.rsc .st{font-weight:400;color:#f5b301;-webkit-text-stroke:1.2px var(--edge)}
 .evset-spot{display:grid;gap:4px;min-width:0;font-weight:900;font-size:13px}
 #evSetHint:empty{display:none}
 #photoForm [hidden]{display:none!important}
@@ -690,7 +691,7 @@ footer{color:var(--muted);font-family:var(--dot);font-size:12px;padding-block:8p
     <div id="udRankPane">
       <h2>うどんランキング</h2>
       <div class="card">
-        <div class="rkseg"><button type="button" id="rkAll" aria-pressed="true">みんなの平均</button><button type="button" id="rkMine" aria-pressed="false">自分の星</button></div>
+        <div class="rkseg"><button type="button" id="rkAll" aria-pressed="true">みんなの星</button><button type="button" id="rkMine" aria-pressed="false">自分の星</button></div>
         <ul class="plain board" id="rkList"></ul>
       </div>
     </div>
@@ -1891,24 +1892,24 @@ function renderUdStar(){
   w.append(...starsEl(udStarSel,i=>{ udStarSel=i; renderUdStar(); }).children);
   $("#udStarHint").textContent=API_URL&&SVER<4?"Google 側のスクリプトが古いため、星はまだ保存されません。":""; $("#udStarHint").hidden=!$("#udStarHint").textContent;
 }
-// うどんランキング。店ごとに、付いた星の平均が高い順。星のない記録は入れない。
+// うどんランキング。店ごとに、付いた星の合計が多い順（同じなら平均が高い順）。星のない記録は入れない。
 const rkRows=mine=>{ const who=getMe(), by={};
   S.ulog.forEach(x=>{ if(!x.spot||!(x.star>=1)||udW(x)<=0||(mine&&x.name!==who)) return; const o=by[x.spot]=by[x.spot]||{id:x.spot,sum:0,n:0,who:{}}; o.sum+=x.star; o.n++; const p=o.who[x.name]=o.who[x.name]||{sum:0,n:0}; p.sum+=x.star; p.n++; });
-  return Object.values(by).map(o=>({...o,avg:o.sum/o.n})).sort((a,b)=>b.avg-a.avg||b.n-a.n); };
+  return Object.values(by).map(o=>({...o,avg:o.sum/o.n})).sort((a,b)=>b.sum-a.sum||b.avg-a.avg); };
 function renderUdRank(){
   $("#tab-udon").classList.toggle("rk",udTab==="rank");
   $("#udTabA").setAttribute("aria-selected",String(udTab!=="rank")); $("#udTabB").setAttribute("aria-selected",String(udTab==="rank"));
   $("#rkAll").setAttribute("aria-pressed",String(!rkMine)); $("#rkMine").setAttribute("aria-pressed",String(rkMine));
   const ul=$("#rkList"), rows=rkRows(rkMine); ul.textContent=""; ul.classList.toggle("mine",rkMine);
   if(!rows.length) ul.append(el("li",{},el("span",{className:"lead",textContent:rkMine?"まだ自分で星を付けた店がありません。":"まだ星の付いた記録がありません。"})));
-  rows.forEach((r,i)=>{ const b=el("button",{type:"button",className:"rkbtn"},udName(r.id),el("small",{textContent:rkMine?r.n+"杯":Object.keys(r.who).length+"人・"+r.n+"杯"}));
+  rows.forEach((r,i)=>{ const b=el("button",{type:"button",className:"rkbtn"},udName(r.id),el("small",{textContent:(rkMine?"":Object.keys(r.who).length+"人・")+r.n+"杯・平均"+r.avg.toFixed(1)}));
     b.addEventListener("click",()=>openRk(r.id));
-    ul.append(el("li",{},el("span",{className:"pos",textContent:String(i+1)}),b,el("div",{className:"rsc"},r.avg.toFixed(1),starsEl(r.avg)))); });
+    ul.append(el("li",{},el("span",{className:"pos",textContent:String(i+1)}),b,el("div",{className:"rsc"},el("b",{className:"st",textContent:"★"}),String(r.sum)))); });
   if($("#rkDlg").open) openRk($("#rkDlg").dataset.id);
 }
 function openRk(id){
   const d=$("#rkDlg"), r=rkRows(false).find(x=>x.id===id), ul=$("#rkDlgList"); d.dataset.id=id; ul.textContent="";
-  $("#rkDlgTitle").textContent=udName(id)+(r?" ★"+r.avg.toFixed(1):"");
+  $("#rkDlgTitle").textContent=udName(id)+(r?" ★"+r.sum:"");
   if(!r) ul.append(el("li",{},el("span",{className:"lead",textContent:"星の付いた記録がありません。"})));
   // 一杯ごとに、だれが星いくつを付けたか（星の多い順）
   else S.ulog.filter(x=>x.spot===id&&x.star>=1&&udW(x)>0).sort((a,b)=>b.star-a.star||b.t-a.t).forEach(x=>{
