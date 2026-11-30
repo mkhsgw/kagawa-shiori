@@ -329,6 +329,13 @@ ul.plain li span{min-width:0;flex:1}
 .board .pos{flex:none;font-family:var(--display);width:28px;height:28px;display:grid;place-items:center;border:2px solid var(--edge);border-radius:50%;background:var(--card)}
 .board li:first-child .pos{background:var(--dashi);color:var(--ai-deep);rotate:-8deg}
 .board li.mine{font-weight:900}
+.rankbtn{background:none;border:0;padding:2px 0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:var(--shu);text-decoration-thickness:2px;text-underline-offset:4px}
+.rankbtn::after{content:" ›"}
+#rankList li{opacity:.55}
+#rankList li.got{opacity:1}
+#rankList li.cur{font-weight:900}
+#rankList li .pos{background:var(--card);color:inherit;rotate:none}
+#rankList li.cur .pos{background:var(--dashi);color:var(--ai-deep)}
 .board .avatar{flex:none;min-width:var(--s);border-width:2px;box-shadow:none}   /* ul.plain li span の flex:1 に負けて横に伸びないように */
 .avbtn{flex:none;background:none;border:0;padding:0;border-radius:50%;line-height:0;cursor:pointer}
 /* ---- 写真: ポラロイド ---- */
@@ -791,6 +798,15 @@ footer{color:var(--muted);font-family:var(--dot);font-size:12px;padding-block:8p
     <footer>地図: 国土地理院　天気: Open-Meteo</footer>
   </div></section>
 </main>
+
+<dialog class="bs" id="rankDlg" aria-labelledby="rankTitle">
+  <div class="sheet">
+    <div class="row"><h3 id="rankTitle" style="flex:1">称号の一覧</h3><button class="btn small ghost" id="rankClose" type="button">とじる</button></div>
+    <p class="lead" id="rankNote"></p>
+    <ul class="plain board ud-list" id="rankList"></ul>
+    <p class="lead">うどんの玉数で決まります（小=1、中=1.5、大=2）。天ぷらと XXX は数えません。</p>
+  </div>
+</dialog>
 
 <dialog class="bs" id="udDlg" aria-labelledby="udDlgTitle">
   <div class="sheet">
@@ -1773,12 +1789,27 @@ function bowlArt(n,ten,sake){
     bottom=222; }
   return `<svg viewBox="-4 ${top} 148 ${bottom-top}" role="img" aria-label="うどん${tama(n)}玉、天ぷら${ten}個、XXX${sake}玉のどんぶり"><g>${o}</g></svg>`;
 }
+// 称号。玉数（うどんの分）で決まる。
+const UD_RANKS=[[0,"まだ0玉"],[0.5,"うどん見習い"],[3,"はしご初段"],[6,"讃岐の旅人"],[10,"うどん県 名誉県民"]];
+const udRankOf=n=>{ let r=UD_RANKS[0][1]; UD_RANKS.forEach(x=>{ if(n>=x[0]) r=x[1]; }); return r; };
+function openRanks(n){
+  const ul=$("#rankList"), cur=udRankOf(n); ul.textContent="";
+  UD_RANKS.slice(1).forEach((x,i,a)=>{ const to=a[i+1]?a[i+1][0]:null, got=n>=x[0];
+    const li=el("li",{className:(x[1]===cur?"cur":"")+(got?" got":"")},el("span",{className:"pos",textContent:got?"✓":""}),el("span",{className:"who",textContent:x[1]}),
+      el("span",{className:"settle",textContent:i===0?(to?`${tama(to)}玉未満`:""):to?`${tama(x[0])}〜${tama(to)}玉未満`:`${tama(x[0])}玉〜`}));
+    if(x[1]===cur) li.setAttribute("aria-current","true"); ul.append(li); });
+  const nx=UD_RANKS.find(x=>x[0]>n);
+  $("#rankNote").textContent=`いま ${tama(n)}玉で「${cur}」。`+(nx?`あと ${tama(nx[0]-n)}玉で「${nx[1]}」。`:"最高の称号です。");
+  if(!$("#rankDlg").open) $("#rankDlg").showModal();
+}
 function renderUdon(){
   const me=getMe(), n=me?(S.udon[me]||0):0, c=$("#udCount"), b=$("#bowl"), ten=me?udCnt(me,"天"):0, sake=me?udCnt(me,"酒"):0;
   c.style.setProperty("--n",Math.floor(n)); c.classList.toggle("half",n%1!==0); c.setAttribute("aria-label",tama(n)+"玉");
   const sig=n+"/"+ten+"/"+sake; if(b.dataset.sig!==sig){ b.dataset.sig=sig; $("#bowlArt").innerHTML=bowlArt(n,ten,sake); }
   b.classList.toggle("hot",n>0); $("#udTen").textContent=ten+"個"; $("#udSake").textContent=sake+"玉";
-  $("#udRank").textContent = !me?"名前を選ぶと数えられます":n===0?"まだ0玉":n<3?"うどん見習い":n<6?"はしご初段":n<10?"讃岐の旅人":"うどん県 名誉県民";
+  const rk=$("#udRank"); rk.textContent="";
+  if(!me) rk.textContent="名前を選ぶと数えられます";
+  else{ const b=el("button",{type:"button",className:"rankbtn",textContent:udRankOf(n)}); b.setAttribute("aria-label","称号「"+udRankOf(n)+"」。押すと称号の一覧を開く"); b.addEventListener("click",()=>openRanks(n)); rk.append(b); }
   const bd=$("#udBoard"); bd.textContent="";
   const rows=S.members.map(m=>({m,v:S.udon[m]||0})).sort((a,b)=>b.v-a.v);
   if(!rows.length) bd.append(el("li",{},el("span",{className:"lead",textContent:"メンバーを追加すると、全員の玉数がここに並びます。"})));
@@ -1798,7 +1829,7 @@ function openUdDetail(n){
   d.dataset.who=n; $("#udDlgTitle").textContent=n+" の内訳";
   $("#udDlgArt").innerHTML=bowlArt(v,ten,sake);
   const tot=$("#udDlgTotal"); tot.textContent="";
-  [["うどん",tama(v)+"玉"],["天ぷら",ten+"個"],["XXX",sake+"玉"]].forEach(x=>tot.append(el("div",{},el("dt",{textContent:x[0]}),el("dd",{textContent:x[1]}))));
+  [["称号",udRankOf(v)],["うどん",tama(v)+"玉"],["天ぷら",ten+"個"],["XXX",sake+"玉"]].forEach(x=>tot.append(el("div",{},el("dt",{textContent:x[0]}),el("dd",{textContent:x[1]}))));
   // 店ごと
   const by={}; mine.forEach(x=>{ const o=by[x.spot]=by[x.spot]||{u:0,t:0,s:0}; if(x.size==="天") o.t++; else if(x.size==="酒") o.s++; else o.u+=udW(x); });
   const sh=$("#udDlgShops"); sh.textContent="";
@@ -1813,6 +1844,8 @@ function openUdDetail(n){
   if(!d.open) d.showModal();
 }
 $("#udDlgClose").addEventListener("click",()=>$("#udDlg").close());
+$("#rankClose").addEventListener("click",()=>$("#rankDlg").close());
+$("#rankDlg").addEventListener("click",ev=>{ if(ev.target===$("#rankDlg")) $("#rankDlg").close(); });
 $("#udDlg").addEventListener("click",ev=>{ if(ev.target===$("#udDlg")) $("#udDlg").close(); });
 
 /* ---- どの店の一杯か ---- */
