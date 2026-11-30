@@ -1894,15 +1894,17 @@ function renderUdStar(){
 }
 // うどんランキング。店ごとに、付いた星の合計が多い順（同じなら平均が高い順）。星のない記録は入れない。
 const rkRows=mine=>{ const who=getMe(), by={};
-  S.ulog.forEach(x=>{ if(!x.spot||!(x.star>=1)||udW(x)<=0||(mine&&x.name!==who)) return; const o=by[x.spot]=by[x.spot]||{id:x.spot,sum:0,n:0,who:{}}; o.sum+=x.star; o.n++; const p=o.who[x.name]=o.who[x.name]||{sum:0,n:0}; p.sum+=x.star; p.n++; });
-  return Object.values(by).map(o=>({...o,avg:o.sum/o.n})).sort((a,b)=>b.sum-a.sum||b.avg-a.avg); };
+  // 星は、1人につき1つの店で1回だけ数える。同じ店で何杯か食べた人は、いちばん新しい一杯の星を使う。
+  S.ulog.forEach(x=>{ if(!x.spot||!(x.star>=1)||udW(x)<=0||(mine&&x.name!==who)) return; const o=by[x.spot]=by[x.spot]||{id:x.spot,who:{}};
+    const p=o.who[x.name]=o.who[x.name]||{star:0,t:-1,n:0}; p.n++; if(x.t>=p.t){ p.t=x.t; p.star=x.star; } });
+  return Object.values(by).map(o=>{ const v=Object.values(o.who), sum=v.reduce((a,p)=>a+p.star,0); return {...o,sum,n:v.length,avg:sum/v.length}; }).sort((a,b)=>b.sum-a.sum||b.avg-a.avg); };
 function renderUdRank(){
   $("#tab-udon").classList.toggle("rk",udTab==="rank");
   $("#udTabA").setAttribute("aria-selected",String(udTab!=="rank")); $("#udTabB").setAttribute("aria-selected",String(udTab==="rank"));
   $("#rkAll").setAttribute("aria-pressed",String(!rkMine)); $("#rkMine").setAttribute("aria-pressed",String(rkMine));
   const ul=$("#rkList"), rows=rkRows(rkMine); ul.textContent=""; ul.classList.toggle("mine",rkMine);
   if(!rows.length) ul.append(el("li",{},el("span",{className:"lead",textContent:rkMine?"まだ自分で星を付けた店がありません。":"まだ星の付いた記録がありません。"})));
-  rows.forEach((r,i)=>{ const b=el("button",{type:"button",className:"rkbtn"},udName(r.id),el("small",{textContent:(rkMine?"":Object.keys(r.who).length+"人・")+r.n+"杯・平均"+r.avg.toFixed(1)}));
+  rows.forEach((r,i)=>{ const b=el("button",{type:"button",className:"rkbtn"},udName(r.id),el("small",{textContent:rkMine?r.who[getMe()].n+"杯":r.n+"人・平均"+r.avg.toFixed(1)}));
     b.addEventListener("click",()=>openRk(r.id));
     ul.append(el("li",{},el("span",{className:"pos",textContent:String(i+1)}),b,el("div",{className:"rsc"},el("b",{className:"st",textContent:"★"}),String(r.sum)))); });
   if($("#rkDlg").open) openRk($("#rkDlg").dataset.id);
@@ -1911,9 +1913,9 @@ function openRk(id){
   const d=$("#rkDlg"), r=rkRows(false).find(x=>x.id===id), ul=$("#rkDlgList"); d.dataset.id=id; ul.textContent="";
   $("#rkDlgTitle").textContent=udName(id)+(r?" ★"+r.sum:"");
   if(!r) ul.append(el("li",{},el("span",{className:"lead",textContent:"星の付いた記録がありません。"})));
-  // 一杯ごとに、だれが星いくつを付けたか（星の多い順）
-  else S.ulog.filter(x=>x.spot===id&&x.star>=1&&udW(x)>0).sort((a,b)=>b.star-a.star||b.t-a.t).forEach(x=>{
-    ul.append(el("li",{},avatarEl(x.name,30),el("span",{className:"who"},x.name,el("span",{className:"brk",textContent:(UD_W[x.size]?x.size:"小")+"・"+udTime(x.t)})),starsEl(x.star),el("span",{className:"settle",textContent:String(x.star)}))); });
+  // だれが星いくつを付けたか（星の多い順）
+  else Object.keys(r.who).sort((a,b)=>r.who[b].star-r.who[a].star).forEach(n=>{ const x=r.who[n];
+    ul.append(el("li",{},avatarEl(n,30),el("span",{className:"who"},n,x.n>1?el("span",{className:"brk",textContent:x.n+"杯（いちばん新しい星）"}):""),starsEl(x.star),el("span",{className:"settle",textContent:String(x.star)}))); });
   if(!d.open) d.showModal();
 }
 $("#udTabA").addEventListener("click",()=>{ udTab="count"; renderUdRank(); });
