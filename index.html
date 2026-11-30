@@ -246,6 +246,7 @@ details.spot[open] summary::after{rotate:135deg}
 .rsc{flex:none;text-align:right;font-family:var(--dot);font-size:18px;font-weight:900;display:grid;justify-items:end;gap:2px}
 .evset-spot{display:grid;gap:4px;min-width:0;font-weight:900;font-size:13px}
 #evSetHint:empty{display:none}
+#photoForm [hidden]{display:none!important}
 .ph-time{display:grid;gap:4px;min-width:0;font-family:var(--display);font-size:12.5px}
 /* iPhone の日時欄は、そのままだと中身の幅で広がってカードからはみ出すので、見た目を自前にして幅をそろえる */
 .ph-time input{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0;min-height:46px;box-sizing:border-box;font-family:var(--body);font-size:16px;font-weight:500;text-align:left}
@@ -777,6 +778,7 @@ footer{color:var(--muted);font-family:var(--dot);font-size:12px;padding-block:8p
       <label class="drop" for="photoFile"><span id="photoPick">写真を選ぶ・撮る</span></label>
       <input class="vh" id="photoFile" type="file" accept="image/*">
       <div class="row whoami"><span class="who-name"></span><button class="btn small ghost relog" type="button">名前を変える</button></div>
+      <label class="ph-time"><span>いつ・どこの写真</span><select id="photoWhen"></select></label>
       <select id="photoSpot" aria-label="場所"></select>
       <label class="ph-time"><span>撮った日時</span><input id="photoTime" type="datetime-local"></label>
       <input id="photoCap" maxlength="40" placeholder="ひとこと（なくてもOK）" autocomplete="off" aria-label="ひとこと">
@@ -1554,6 +1556,7 @@ const spotName=id=>{ const s=spotById(id); return s?s.name:""; };
 function renderPhotos(){
   const al=$("#album"), sel=$("#photoSpot"), keep=sel.value; al.textContent=""; sel.textContent="";
   sel.append(el("option",{value:"",textContent:"場所を選ぶ（なくてもOK）"})); SPOTS.forEach(s=>sel.append(el("option",{value:s.id,textContent:s.name}))); sel.value=keep;
+  renderPhotoWhen();
   $("#photoForm").hidden=!API_URL;
   const empty=t=>{ const e=el("div",{className:"empty"}); e.append(el("b",{textContent:t[0]}),el("br"),t[1]); al.append(e); };
   if(!API_URL) return empty(["アルバムは準備中です。","Googleドライブとつなぐと、ここにみんなの写真が並びます。"]);
@@ -1567,11 +1570,40 @@ function shrink(file,max=1600){ return new Promise((res,rej)=>{ const u=URL.crea
     c.width=Math.round(im.naturalWidth*k); c.height=Math.round(im.naturalHeight*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height);
     URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg",.82).split(",")[1]); };
   im.onerror=()=>{ URL.revokeObjectURL(u); rej(new Error("img")); }; im.src=u; }); }
+// 「何日のどの店か」を予定から選ぶ。「その他」を選ぶと、場所と日時を自分で決められる。
+// 自分で選ぶまでは、写真の日時に合う予定を自動で選んでおく。
+var phManual=false;   // 読み込みの途中で renderPhotos が先に呼ばれても困らないよう var
+function renderPhotoWhen(){
+  const w=$("#photoWhen"); if(document.activeElement===w) return;
+  const keep=w.value; w.textContent="";
+  DAYS.forEach(d=>{ const g=el("optgroup",{}); g.label=`${d.label}（${d.dow}）`; const seen={};
+    d.events.forEach(e=>{ if(!e.spot||!spotName(e.spot)||seen[e.spot]) return; seen[e.spot]=1;
+      g.append(el("option",{value:`${d.date}|${e.t}|${e.spot}`,textContent:`${d.label.split("/")[1]}日 ${e.t} ${spotName(e.spot)}`})); });
+    if(g.children.length) w.append(g); });
+  w.append(el("option",{value:"other",textContent:"その他（場所と日時を自分で選ぶ）"}));
+  if(phManual&&keep){ w.value=keep; if(w.value!==keep) w.value="other"; } else photoAuto();
+  photoWhenUI();
+}
+function photoAuto(){
+  const w=$("#photoWhen"), m=$("#photoTime").value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/); let v="other";
+  if(m) [...w.options].forEach(o=>{ const a=o.value.split("|"); if(a.length===3&&a[0]===m[1]&&a[1]<=m[2]) v=o.value; });
+  w.value=v;
+}
+function photoWhenUI(){ const other=$("#photoWhen").value==="other"; $("#photoSpot").hidden=!other; $("#photoTime").closest("label").hidden=!other; }
+$("#photoWhen").addEventListener("change",()=>{ phManual=true; photoWhenUI(); });
+// 送る場所と日時。予定を選んだときは、その店。日時は、写真がその日のものならそのまま、ちがう日なら予定の時刻にする。
+function photoTarget(){
+  const m=$("#photoTime").value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/), a=$("#photoWhen").value.split("|");
+  if(a.length!==3) return {spot:$("#photoSpot").value,time:m?`${m[2]}/${m[3]} ${m[4]}`:""};
+  const same=m&&`${m[1]}-${m[2]}-${m[3]}`===a[0];
+  return {spot:a[2],time:`${a[0].slice(5,7)}/${a[0].slice(8,10)} ${same?m[4]:a[1]}`};
+}
 // 撮った日時。写真を選ぶと、その写真の日時を入れる（変えられる）。空なら今の時刻で投稿する。
 const dtLocal=t=>{ const d=new Date(t), p=x=>String(x).padStart(2,"0"); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 $("#photoTime").value=dtLocal(Date.now());
 $("#photoFile").addEventListener("change",()=>{ const f=$("#photoFile").files[0]; $("#photoPick").textContent=f?"選択中: "+f.name:"写真を選ぶ・撮る";
-  $("#photoTime").value=dtLocal(f&&f.lastModified&&f.lastModified<=Date.now()?f.lastModified:Date.now()); });
+  $("#photoTime").value=dtLocal(f&&f.lastModified&&f.lastModified<=Date.now()?f.lastModified:Date.now());
+  if(!phManual){ photoAuto(); photoWhenUI(); } });
 $("#photoForm").addEventListener("submit",async ev=>{ ev.preventDefault();
   const hint=$("#photoHint"), f=$("#photoFile").files[0], me=getMe(), btn=$("#photoSend");
   if(!me){ hint.textContent="先に自分の名前を選んでください。"; return; }
@@ -1579,9 +1611,10 @@ $("#photoForm").addEventListener("submit",async ev=>{ ev.preventDefault();
   btn.disabled=true; hint.textContent="アップ中…（数秒かかります）";
   try{
     const data=await shrink(f);
-    const ok=await write({action:"addPhoto",data,spot:$("#photoSpot").value,by:me,caption:$("#photoCap").value.trim(),time:(m=>m?`${m[1]}/${m[2]} ${m[3]}`:"")($("#photoTime").value.match(/^\d{4}-(\d{2})-(\d{2})T(\d{2}:\d{2})/))},()=>{});
+    const tg=photoTarget();
+    const ok=await write({action:"addPhoto",data,spot:tg.spot,by:me,caption:$("#photoCap").value.trim(),time:tg.time},()=>{});
     hint.textContent=ok?"アップしました。":"アップできませんでした。電波を確認してもう一度お試しください。";
-    if(ok){ $("#photoFile").value=""; $("#photoCap").value=""; $("#photoPick").textContent="写真を選ぶ・撮る"; $("#photoTime").value=dtLocal(Date.now()); }
+    if(ok){ $("#photoFile").value=""; $("#photoCap").value=""; $("#photoPick").textContent="写真を選ぶ・撮る"; $("#photoTime").value=dtLocal(Date.now()); phManual=false; photoAuto(); photoWhenUI(); }
   }catch(e){ hint.textContent="この画像は読み込めませんでした。別の写真でお試しください。"; }
   btn.disabled=false; });
 let viewing=null;
